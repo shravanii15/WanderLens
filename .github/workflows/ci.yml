@@ -11,7 +11,14 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: pytest
+      - name: Run tests
+        run: |
+          set -o pipefail
+          pytest --tb=short 2>&1 | tee pytest.log || {
+            summary=$(grep -E '^(E |FAILED|ERROR)' pytest.log | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::$summary"
+            exit 1
+          }
   docker:
     runs-on: ubuntu-latest
     steps:
