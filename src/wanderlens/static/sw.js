@@ -1,0 +1,25 @@
+// Network first, so updates arrive at once; the cached copy opens the app offline.
+// Map tiles are deliberately not cached (OpenStreetMap tile policy forbids prefetch).
+const CACHE = "wanderlens-v1";
+const SHELL = ["/", "/static/app.css", "/static/app.js"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "GET" || url.origin !== location.origin) return;
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        const copy = response.clone();
+        if (response.ok) caches.open(CACHE).then((c) => c.put(event.request, copy));
+        return response;
+      })
+      .catch(() => caches.match(event.request))
+  );
+});

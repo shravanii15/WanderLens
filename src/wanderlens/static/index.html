@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WanderLens</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WanderLens">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header><h1>WanderLens</h1><p>Turn saved travel posts into a day plan.</p></header>
+  <main>
+    <section id="trip">
+      <h2>1. Your trip</h2>
+      <label>City <input id="city" value="New York" autocomplete="off"></label>
+      <div class="row">
+        <label>First day <input id="start" type="date"></label>
+        <label>Days <input id="days" type="number" min="1" max="7" value="3" inputmode="numeric"></label>
+      </div>
+      <label>Pace
+        <select id="pace">
+          <option value="relaxed">Relaxed (10:00 to 18:00)</option>
+          <option value="balanced" selected>Balanced (9:30 to 19:30)</option>
+          <option value="packed">Packed (9:00 to 21:00)</option>
+        </select>
+      </label>
+      <label>Hotel or area (optional) <input id="hotel" placeholder="Name or street address"></label>
+      <button id="hotel-find" class="secondary">Set hotel</button>
+      <div id="hotel-result"></div>
+    </section>
+
+    <section>
+      <h2>2. Add places</h2>
+      <label class="button">Add screenshots
+        <input id="photos" type="file" accept="image/*" multiple hidden>
+      </label>
+      <p class="hint">Screenshots are read on your phone and are not uploaded.</p>
+      <textarea id="text" rows="5" placeholder="Or paste a caption or a list of places, one per line"></textarea>
+      <button id="read" class="secondary">Read text</button>
+      <ul id="mentions"></ul>
+      <div class="row">
+        <input id="manual" placeholder="Add a place by name">
+        <button id="add" class="secondary">Add</button>
+      </div>
+      <button id="find">Find these places</button>
+    </section>
+
+    <section id="matches-section" hidden>
+      <h2>3. Check the matches</h2>
+      <div id="matches"></div>
+      <button id="make">Make my plan</button>
+    </section>
+
+    <section id="plan-section" hidden>
+      <h2>Your plan</h2>
+      <p class="hint">Travel times and visit lengths are estimates. Check hours before you go.</p>
+      <div id="map"></div>
+      <div id="plan"></div>
+      <button id="calendar" class="secondary">Add to calendar</button>
+    </section>
+  </main>
+  <div id="status" role="status" aria-live="polite"></div>
+  <footer>
+    Places and map data ©
+    <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+  </footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
