@@ -1,19 +1,25 @@
 import datetime as dt
+import hashlib
+import logging
+import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from uuid import UUID
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only
 from wanderlens.places import Place, PlaceService
-from wanderlens.planner import Plan, build_plan
+from wanderlens.planner import Plan, build_plan, schedule
 
 STATIC = Path(__file__).parent / "static"
+log = logging.getLogger(__name__)
 
 
 class TextIn(BaseModel):
@@ -38,9 +44,73 @@ class PlanIn(BaseModel):
     hotel_id: str | None = None
 
 
-def create_app(places: PlaceService | None = None) -> FastAPI:
+PlaceId = Annotated[str, Field(pattern=r"^[NWR]\d{1,15}$")]
+
+
+class TripIn(BaseModel):
+    city: str = Field(default="", max_length=80)
+    start_date: dt.date
+    pace: Literal["relaxed", "balanced", "packed"] = "balanced"
+    hotel_id: PlaceId | None = None
+    days: list[list[PlaceId]] = Field(min_length=1, max_length=7)
+
+    @model_validator(mode="after")
+    def limit_stops(self):
+        if sum(map(len, self.days)) > 25:
+            raise ValueError("A trip can have at most 25 stops.")
+        return self
+
+
+class TripOut(BaseModel):
+    trip: TripRecord
+    hotel: Place | None
+    plan: Plan
+
+
+def timed(trip: TripRecord | TripIn, places: list[Place]) -> TripOut:
+    found = {p.place_id: p for p in places}
+    hotel = found.get(trip.hotel_id)
+    plan = schedule(
+        [[found[i] for i in day] for day in trip.days], trip.start_date, trip.pace, hotel
+    )
+    return TripOut(trip=TripRecord(**trip.model_dump()), hotel=hotel, plan=plan)
+
+
+def open_store() -> TripStore | None:
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        return None
+    try:
+        return TripStore(url)
+    except Exception:
+        log.exception("Database unavailable; saved trips are turned off")
+        return None
+
+
+def create_app(places: PlaceService | None = None, store: TripStore | None = None) -> FastAPI:
     app = FastAPI(title="WanderLens")
-    service = places or PlaceService()
+    store = store or open_store()
+    service = places or PlaceService(store=store)
+
+    def db() -> TripStore:
+        if not store:
+            raise HTTPException(503, "Saving trips is not set up on this server.")
+        return store
+
+    def user(x_device_key: Annotated[str, Header(min_length=32, max_length=128)]) -> str:
+        return hashlib.sha256(x_device_key.encode()).hexdigest()
+
+    Store = Annotated[TripStore, Depends(db)]
+    User = Annotated[str, Depends(user)]
+
+    async def resolve(trip: TripIn) -> list[Place]:
+        """Turn ids into places from OpenStreetMap; reject any id it does not know."""
+        ids = [i for day in trip.days for i in day] + ([trip.hotel_id] if trip.hotel_id else [])
+        found = await guard(service.lookup(ids))
+        unknown = set(ids) - {p.place_id for p in found}
+        if unknown:
+            raise HTTPException(422, f"Unknown place ids: {', '.join(sorted(unknown))}")
+        return found
 
     async def guard(call):
         try:
@@ -83,6 +153,62 @@ def create_app(places: PlaceService | None = None) -> FastAPI:
             body.pace,
             found.get(body.hotel_id),
         )
+
+    @app.get("/api/config")
+    async def config():
+        return {"saving": store is not None}
+
+    @app.post("/api/schedule", response_model=TripOut)
+    async def reschedule(body: TripIn):
+        return timed(body, await resolve(body))
+
+    async def write(trip: TripIn, user_id: str, database: TripStore, trip_id: UUID | None):
+        found = await resolve(trip)
+        await run_in_threadpool(database.save_places, found)
+        try:
+            saved = await run_in_threadpool(
+                database.save_trip, user_id, TripRecord(**trip.model_dump()), trip_id
+            )
+        except TooManyTrips as error:
+            raise HTTPException(409, "Delete an old trip before saving a new one.") from error
+        if not saved:
+            raise HTTPException(404, "Trip not found.")
+        return {"trip_id": saved}
+
+    @app.post("/api/trips")
+    async def create_trip(body: TripIn, user_id: User, database: Store):
+        return await write(body, user_id, database, None)
+
+    @app.put("/api/trips/{trip_id}")
+    async def update_trip(trip_id: UUID, body: TripIn, user_id: User, database: Store):
+        return await write(body, user_id, database, trip_id)
+
+    @app.get("/api/trips")
+    def list_trips(user_id: User, database: Store):
+        return database.list_trips(user_id)
+
+    @app.get("/api/trips/{trip_id}", response_model=TripOut)
+    def get_trip(trip_id: UUID, user_id: User, database: Store):
+        if not (found := database.get_trip(user_id, trip_id)):
+            raise HTTPException(404, "Trip not found.")
+        return timed(*found)
+
+    @app.delete("/api/trips/{trip_id}", status_code=204)
+    def delete_trip(trip_id: UUID, user_id: User, database: Store):
+        if not database.delete_trip(user_id, trip_id):
+            raise HTTPException(404, "Trip not found.")
+
+    @app.post("/api/trips/{trip_id}/share")
+    def share_trip(trip_id: UUID, user_id: User, database: Store):
+        if not (share_id := database.share(user_id, trip_id)):
+            raise HTTPException(404, "Trip not found.")
+        return {"share_id": share_id}
+
+    @app.get("/api/shared/{share_id}", response_model=TripOut)
+    def shared_trip(share_id: str, database: Store):
+        if len(share_id) != 16 or not (found := database.get_shared(share_id)):
+            raise HTTPException(404, "This shared trip does not exist.")
+        return timed(*found)
 
     @app.get("/")
     async def index():

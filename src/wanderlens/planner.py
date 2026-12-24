@@ -45,6 +45,7 @@ class Stop(BaseModel):
     travel_minutes: int
     travel_mode: str | None
     hours_note: str
+    warning: str | None = None
 
 
 class Day(BaseModel):
@@ -235,6 +236,53 @@ def build_plan(
         if p not in planned
     ]
     return Plan(days=result, skipped=skipped)
+
+
+def schedule(
+    ordered: list[list[Place]],
+    start_date: dt.date,
+    pace: str = "balanced",
+    hotel: Place | None = None,
+) -> Plan:
+    """Time the stops in the order the user chose, warning about anything that clashes."""
+    day_start, day_end = PACE[pace]
+    result = []
+    for d, places in enumerate(ordered):
+        date = start_date + dt.timedelta(days=d)
+        now = day_start
+        here = (hotel.lat, hotel.lon) if hotel else None
+        stops = []
+        for place in places:
+            minutes, mode = travel(here, (place.lat, place.lon)) if here else (0, None)
+            arrive = now + minutes
+            visit = VISIT_MINUTES.get(place.category, DEFAULT_VISIT)
+            windows = open_windows(place.opening_hours, date)
+            note, warning = "Hours not verified", None
+            if windows is not None:
+                fits = next(((o, c) for o, c in windows if max(arrive, o) + visit <= c), None)
+                if fits:
+                    arrive = max(arrive, fits[0])
+                    note = f"Open {_clock(fits[0])}–{_clock(fits[1])} (OpenStreetMap)"
+                else:
+                    note = "OpenStreetMap hours"
+                    warning = "Closed at this time" if windows else "Closed on this day"
+            if not warning and arrive + visit > day_end:
+                warning = "Runs past the end of your day"
+            stops.append(
+                Stop(
+                    place=place,
+                    arrive=_clock(arrive),
+                    leave=_clock(arrive + visit),
+                    travel_minutes=minutes,
+                    travel_mode=mode,
+                    hours_note=note,
+                    warning=warning,
+                )
+            )
+            now = arrive + visit
+            here = (place.lat, place.lon)
+        result.append(Day(date=date, stops=stops))
+    return Plan(days=result, skipped=[])
 
 
 def _clock(minutes: int) -> str:

@@ -72,7 +72,10 @@ def parse_place(item: dict) -> Place | None:
 
 
 class PlaceService:
-    def __init__(self, client: httpx.AsyncClient | None = None, min_interval: float = 1.1):
+    def __init__(
+        self, client: httpx.AsyncClient | None = None, min_interval: float = 1.1, store=None
+    ):
+        self.store = store  # optional database cache shared across restarts
         self.client = client or httpx.AsyncClient(
             base_url=BASE_URL, headers={"User-Agent": USER_AGENT}, timeout=15
         )
@@ -121,6 +124,10 @@ class PlaceService:
         """Return places for OSM ids, refetching any the cache has lost."""
         ids = list(dict.fromkeys(i for i in ids if ID_PATTERN.match(i)))
         missing = [i for i in ids if i not in self._places]
+        if missing and self.store:
+            for place in await asyncio.to_thread(self.store.load_places, missing):
+                self._remember(place)
+            missing = [i for i in ids if i not in self._places]
         if missing:
             for item in await self._get("/lookup", {"osm_ids": ",".join(missing[:50])}):
                 if place := parse_place(item):

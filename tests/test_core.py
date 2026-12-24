@@ -169,5 +169,5 @@ def test_upstream_failure_is_reported():
 
 
 def test_shell_is_served(client):
-    for path in ("/", "/sw.js", "/static/app.js", "/static/manifest.webmanifest", "/api/health"):
+    for path in ("/", "/sw.js", "/static/plan.js", "/static/manifest.webmanifest", "/api/health"):
         assert client.get(path).status_code == 200
