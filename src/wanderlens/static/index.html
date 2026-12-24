@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>WanderLens</title>
+  <meta name="description" content="Turn saved travel posts into a day-by-day plan.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="WanderLens">
   <meta name="theme-color" content="#0f766e">
@@ -13,63 +14,92 @@
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <header><h1>WanderLens</h1><p>Turn saved travel posts into a day plan.</p></header>
+  <header class="hero">
+    <h1>WanderLens</h1>
+    <p>Screenshots in. A day-by-day plan out.</p>
+  </header>
+
   <main>
-    <section id="trip">
-      <h2>1. Your trip</h2>
-      <label>City <input id="city" value="New York" autocomplete="off"></label>
-      <div class="row">
-        <label>First day <input id="start" type="date"></label>
-        <label>Days <input id="days" type="number" min="1" max="7" value="3" inputmode="numeric"></label>
+    <div id="view-new">
+      <section class="card">
+        <h2><span class="step">1</span> Your trip</h2>
+        <label>City <input id="city" value="New York" autocomplete="off"></label>
+        <div class="row">
+          <label>First day <input id="start" type="date"></label>
+          <label>Days <input id="days" type="number" min="1" max="7" value="3" inputmode="numeric"></label>
+        </div>
+        <label>Pace
+          <select id="pace">
+            <option value="relaxed">Relaxed (10:00 to 18:00)</option>
+            <option value="balanced" selected>Balanced (9:30 to 19:30)</option>
+            <option value="packed">Packed (9:00 to 21:00)</option>
+          </select>
+        </label>
+        <label>Hotel or area (optional) <input id="hotel" placeholder="Name or street address"></label>
+        <button id="hotel-find" class="secondary">Set hotel</button>
+        <div id="hotel-result"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">2</span> Add places</h2>
+        <label class="button">📷 Add screenshots
+          <input id="photos" type="file" accept="image/*" multiple hidden>
+        </label>
+        <p class="hint">Screenshots are read on your phone and are not uploaded.</p>
+        <textarea id="text" rows="4" placeholder="Or paste a caption or a list of places, one per line"></textarea>
+        <button id="read" class="secondary">Read text</button>
+        <ul id="mentions"></ul>
+        <div class="row">
+          <input id="manual" placeholder="Add a place by name">
+          <button id="add" class="secondary">Add</button>
+        </div>
+        <button id="find">Find these places</button>
+      </section>
+
+      <section class="card" id="matches-section" hidden>
+        <h2><span class="step">3</span> Check the matches</h2>
+        <div id="matches"></div>
+        <button id="make">Make my plan</button>
+      </section>
+    </div>
+
+    <div id="view-plan" hidden>
+      <p id="plan-empty" class="card hint">No plan yet. Add some places first.</p>
+      <div id="plan-body" hidden>
+        <p id="shared-note" class="card" hidden>A friend shared this trip with you.</p>
+        <h2 id="plan-title"></h2>
+        <div id="day-chips" class="chips"></div>
+        <div id="map"></div>
+        <div id="plan"></div>
+        <div class="actions">
+          <button id="save">Save trip</button>
+          <button id="share" class="secondary">Share</button>
+          <button id="calendar" class="secondary">Add to calendar</button>
+        </div>
+        <p class="hint">Travel times and visit lengths are estimates. Check hours before you go.</p>
       </div>
-      <label>Pace
-        <select id="pace">
-          <option value="relaxed">Relaxed (10:00 to 18:00)</option>
-          <option value="balanced" selected>Balanced (9:30 to 19:30)</option>
-          <option value="packed">Packed (9:00 to 21:00)</option>
-        </select>
-      </label>
-      <label>Hotel or area (optional) <input id="hotel" placeholder="Name or street address"></label>
-      <button id="hotel-find" class="secondary">Set hotel</button>
-      <div id="hotel-result"></div>
-    </section>
+    </div>
 
-    <section>
-      <h2>2. Add places</h2>
-      <label class="button">Add screenshots
-        <input id="photos" type="file" accept="image/*" multiple hidden>
-      </label>
-      <p class="hint">Screenshots are read on your phone and are not uploaded.</p>
-      <textarea id="text" rows="5" placeholder="Or paste a caption or a list of places, one per line"></textarea>
-      <button id="read" class="secondary">Read text</button>
-      <ul id="mentions"></ul>
-      <div class="row">
-        <input id="manual" placeholder="Add a place by name">
-        <button id="add" class="secondary">Add</button>
-      </div>
-      <button id="find">Find these places</button>
-    </section>
-
-    <section id="matches-section" hidden>
-      <h2>3. Check the matches</h2>
-      <div id="matches"></div>
-      <button id="make">Make my plan</button>
-    </section>
-
-    <section id="plan-section" hidden>
-      <h2>Your plan</h2>
-      <p class="hint">Travel times and visit lengths are estimates. Check hours before you go.</p>
-      <div id="map"></div>
-      <div id="plan"></div>
-      <button id="calendar" class="secondary">Add to calendar</button>
-    </section>
+    <div id="view-trips" hidden>
+      <h2>My trips</h2>
+      <p class="hint">Saved trips belong to this browser. Use Share to open one somewhere else.</p>
+      <div id="trips"></div>
+    </div>
   </main>
+
   <div id="status" role="status" aria-live="polite"></div>
   <footer>
     Places and map data ©
     <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
   </footer>
+  <nav>
+    <button data-view="new">➕ New</button>
+    <button data-view="plan">🗺️ Plan</button>
+    <button data-view="trips" id="trips-tab">🧳 Trips</button>
+  </nav>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/core.js"></script>
+  <script src="/static/import.js"></script>
+  <script src="/static/plan.js"></script>
 </body>
 </html>

@@ -46,10 +46,44 @@ with sync_playwright() as p:
     page.wait_for_selector("#plan h3", timeout=60_000)
     page.wait_for_timeout(2500)
     print(page.inner_text("#plan"))
-    width = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-    print("horizontal overflow px:", width)
+    overflow = "document.documentElement.scrollWidth - window.innerWidth"
+    print("horizontal overflow px:", page.evaluate(overflow))
+    page.screenshot(path=OUT / "plan.png")
     page.screenshot(path=OUT / "full.png", full_page=True)
+
+    # reorder, save, reload
+    first = page.inner_text(".stop strong >> nth=0")
+    page.click(".stop >> nth=0 >> button[aria-label$=later]")
+    page.wait_for_function(
+        "name => document.querySelector('.stop strong').textContent !== name", arg=first
+    )
+    print("reordered:", page.inner_text(".stop strong >> nth=0"))
+    page.click("#save")
+    page.wait_for_function("document.querySelector('#save').textContent.includes('Saved')")
     page.reload()
-    print("plan kept after reload:", page.is_visible("#plan h3"))
+    page.wait_for_selector("#plan h3")
+    print("plan kept after reload: True")
+
+    page.click("#trips-tab")
+    page.wait_for_selector(".trip .open")
+    print("saved trips:", page.inner_text("#trips").replace("\n", " | "))
+    page.screenshot(path=OUT / "trips.png")
+
+    # share: a different browser with no saved data opens the link
+    page.click(".trip .open")
+    page.wait_for_selector("#plan h3")
+    page.evaluate("() => { navigator.share = async data => { window.shared = data.url } }")
+    page.click("#share")
+    page.wait_for_function("window.shared")
+    friend = browser.new_context(**p.devices["iPhone 13"]).new_page()
+    friend.on("pageerror", lambda e: errors.append(str(e)))
+    friend.goto(page.evaluate("window.shared"))
+    friend.wait_for_selector("#plan h3")
+    print(
+        "friend sees:",
+        friend.inner_text("#plan-title"),
+        "| edit buttons:",
+        friend.locator(".tools").count(),
+    )
     print("page errors:", errors)
     browser.close()
