@@ -35,7 +35,8 @@ class TripStore:
             url,
             min_size=0,
             max_size=4,
-            kwargs={"row_factory": dict_row},
+            # no prepared statements, so a pooled (PgBouncer) connection string works too
+            kwargs={"row_factory": dict_row, "prepare_threshold": None},
             check=ConnectionPool.check_connection,
             open=True,
         )
