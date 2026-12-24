@@ -1,0 +1,106 @@
+# WanderLens: plan
+
+Source of truth for scope: `Wanderlens project scope.pdf`. This plan follows it. Anything that differs is listed under "Proposed changes" and is **not decided** until approved.
+
+Extra requirements: zero running cost, installable on a phone home screen, good enough that real travellers use it.
+
+## 1. Constraints found (checked 24 Dec 2026)
+
+| Finding | Effect | Source |
+|---|---|---|
+| Gemini free tier: content is used to improve Google products and may be read by human reviewers. | Conflicts with "photos and data stay private". | [Gemini terms](https://ai.google.dev/gemini-api/terms) |
+| Gemini: apps offered to users in the EEA, UK or Switzerland must use the paid service. Users must be 18+. | A free Gemini key cannot serve a public app to European users. | [Gemini terms](https://ai.google.dev/gemini-api/terms) |
+| Gemini free limits are small. Third-party reports vary widely, some as low as 20 requests a day on Flash. **Unverified**: check the limits page for the actual key. | Model calls must be rare and cached. | [report](https://imisofts.com/blog/gemini-api-free-tier-limits/) |
+| iPhone web apps cannot be a share target. | "Tap Share" from a reel works on Android only. | [caniuse](https://caniuse.com/mdn-manifests_webapp_share_target) |
+| The Instagram export appears to be mainly links. Sources disagree on whether captions are included. No video. | Speech-to-text and frame OCR have no input from links or exports. | [example](https://savedthat.app/blog/export-instagram-saved-posts) |
+| OpenStreetMap public tiles forbid offline download and prefetch. | "Offline pack" cannot use them. | [tile policy](https://operations.osmfoundation.org/policies/tiles/) |
+| Public Nominatim is for light use, needs an identifying User-Agent, and discourages bulk or periodic requests. About 1 request a second for the whole app. | Cache every lookup, queue imports, no search-as-you-type. | [policy](https://operations.osmfoundation.org/policies/nominatim/) |
+| The public OSRM demo server has no guarantees and can be withdrawn. | Cache travel times, fall back to straight-line estimates. | [policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) |
+| Render free: sleeps after 15 minutes (about 1 minute to wake), 0.1 CPU, 512 MB, no persistent disk. Free Postgres is deleted after its 30-day expiry and 14-day grace period. | No local Whisper or heavy worker. Do not use Render Postgres. | [Render docs](https://render.com/docs/free) |
+
+## 2. Changes (approved 24 Dec 2026)
+
+1. **Database:** Neon free Postgres in place of Render Postgres (BiteProof already uses it).
+2. **AI provider:** put all model calls behind one adapter. Do on-device OCR and rule-based matching first, call a model only when needed, cache results. Choose the provider after checking the terms of free alternatives (not yet checked) for Europe and data use.
+3. **Video:** process only files the user uploads (screen recording or saved video) and screenshots. Never download from Instagram or TikTok. Transcribe with a hosted free tier (Groq Whisper, free limits to be confirmed).
+4. **iPhone:** if needed, offer an Apple Shortcut in the share sheet that sends the link to WanderLens, plus the Telegram bot.
+5. **Worker:** a queue table processed inside the API service, not a separate paid worker.
+6. **Tourist-trap check:** postpone. No free, permitted source of recent reviews has been identified.
+7. **Offline pack:** save plan and opening hours offline first. Offline maps need a source that permits it.
+8. **First use:** let people build a plan without signing up. Sign in only to save or sync.
+9. **Release order:** put a small version in front of real users early (screenshot or pasted text to places to map), then add import routes and the optimiser.
+
+## 3. Stack
+
+| Layer | Choice |
+|---|---|
+| App | PWA in vanilla JS (no build step), Leaflet, OpenStreetMap tiles |
+| API | Python 3.12, FastAPI, Pydantic |
+| AI | Provider adapter (see change 2); Tesseract.js on device |
+| Places and routes | Nominatim, Overpass, OSRM, OR-Tools |
+| Data | Neon Postgres with row-level security; DuckDB and dbt for reference data |
+| Quality | pytest, ruff, dbt tests, GitHub Actions with an eval smoke test |
+| Deploy | Docker on Render free web service |
+
+## 4. Folder layout
+
+Everything lives in this folder, including the virtual environment and package caches.
+
+```
+WanderLens/            (GitHub repo: wanderlens)
+  src/wanderlens/
+    api/               routes and request/response models
+    ai/                model adapter, prompts, id guardrail
+    ingest/            screenshots, export files, share target, video
+    places/            Nominatim, Overpass, matching, cache
+    planner/           clustering, travel times, OR-Tools
+    db/                schema, migrations
+    static/            PWA
+  dbt/                 reference data
+  eval/                labelled sets (dev and held-out), run command
+  tests/
+  .github/workflows/
+```
+
+## 5. Phase 1 tasks
+
+**Week 1: foundation**
+1. Repo, `.gitignore`, licence, CI running lint and tests.
+2. FastAPI skeleton, health check, deploy to Render.
+3. Trip context and database schema with row-level security.
+4. PWA shell: installable, camera and upload button.
+5. Input classifier.
+
+**Weeks 2 to 3: core**
+1. Screenshot and pasted-caption import.
+2. Place mention extraction.
+3. Entity resolution: Nominatim, fuzzy match, confidence, "which one did you mean?", duplicate merging.
+4. Place facts with a source on each.
+5. Planner with opening-hour windows and daily time budget.
+6. Day-by-day map and list, reorder, share link.
+7. Export-file upload and share target.
+8. Test sets and first results table.
+
+**Week 4:** live re-plan, "watch it here", export to maps and calendar.
+
+**Done when:** works in the live demo, every fact links to its source, tests and eval run in CI, results table in README, short demo clip.
+
+Phases 2 to 4 follow the scope document unchanged.
+
+## 6. Repos
+
+| Repo | Use |
+|---|---|
+| [Biteproof](https://github.com/shravanii15/Biteproof) | Phase 2: Menu X-Ray, USDA search, Taste Passport scoring. Has no licence file; add one if it is your repo. |
+| [HYLinTbj/trip-planner](https://github.com/HYLinTbj/trip-planner) | Reference for OR-Tools time windows with OSM data. No licence, so read it but copy no code. |
+| [morluto/rea](https://github.com/morluto/rea) | Not used. It reverse-engineers existing software and adds nothing to building this app. |
+
+## 7. Answers and status
+
+- Phone: iPhone. Users: mostly US, India and UK. First test city: New York.
+- UK users rule out free Gemini for them; no model is used so far.
+- Built: trip details, screenshot and caption import, place matching with sources, planner, map,
+  calendar and Google Maps export, installable shell, tests, CI.
+- Deferred, needs a yes before it stays this way: database (trips are stored on the phone),
+  OSRM (travel times are estimates).
+- Not built: share links, Apple Shortcut, export-file import, video, live re-plan, evaluation set.
