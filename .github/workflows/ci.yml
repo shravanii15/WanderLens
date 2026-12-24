@@ -12,3 +12,11 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t wanderlens .
+      - run: |
+          docker run -d -p 8000:8000 wanderlens
+          curl --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/api/health

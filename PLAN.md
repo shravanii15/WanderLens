@@ -100,7 +100,7 @@ Phases 2 to 4 follow the scope document unchanged.
 - Phone: iPhone. Users: mostly US, India and UK. First test city: New York.
 - UK users rule out free Gemini for them; no model is used so far.
 - Built: trip details, screenshot and caption import, place matching with sources, planner, map,
-  calendar and Google Maps export, installable shell, tests, CI.
-- Deferred, needs a yes before it stays this way: database (trips are stored on the phone),
-  OSRM (travel times are estimates).
-- Not built: share links, Apple Shortcut, export-file import, video, live re-plan, evaluation set.
+  reorder, saved trips (Postgres with row-level security), share links, calendar and Google Maps
+  export, installable app, tests, CI.
+- Deferred: OSRM (travel times are estimates), dbt reference data (needed from phase 2).
+- Not built: Apple Shortcut, export-file import, video, live re-plan, sign-in, evaluation set.

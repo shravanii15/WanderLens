@@ -10,15 +10,36 @@ paid service is used in this version.
 
     python -m venv .venv
     .venv/Scripts/pip install -e ".[dev]"
-    .venv/Scripts/uvicorn wanderlens.api:app --app-dir src
+    .venv/Scripts/python scripts/dev_server.py
 
-Open http://127.0.0.1:8000. Tests: `.venv/Scripts/pytest`. End-to-end: `scripts/e2e.py`.
+Open http://127.0.0.1:8765. This starts a local Postgres inside `.cache/`.
+Tests: `.venv/Scripts/pytest`. End-to-end: `python scripts/e2e.py http://127.0.0.1:8765`
+(needs `playwright` and its WebKit browser).
+
+## Features
+
+- Read place names from screenshots on the phone, or from pasted captions.
+- Confirm each match, with a link to its OpenStreetMap source.
+- Day-by-day plan within opening hours, on a colour-coded map.
+- Reorder, move between days or remove stops, with clashes flagged.
+- Save trips, share a read-only link, export to calendar or Google Maps.
+
+## Architecture
+
+    phone (PWA, on-device OCR)
+      -> FastAPI: extract -> match (Nominatim) -> plan (OR-Tools)
+      -> Postgres: places, trips, plan_stops, with row-level security
+
+Only the order of stops is stored. Times are recomputed from place data on each load.
+There are no accounts: each browser holds a random key, and the server stores only its hash.
 
 ## Put it on your iPhone
 
 1. Push this repo to GitHub.
-2. In Render: New, then Blueprint, pick the repo (`render.yaml` uses the free plan).
-3. Open the URL in Safari, tap Share, then Add to Home Screen.
+2. Create a free project at neon.tech and copy its connection string.
+3. In Render: New, then Blueprint, pick the repo (`render.yaml` uses the free plan) and paste the
+   string as `DATABASE_URL`. Without it the app still plans trips but cannot save them.
+4. Open the URL in Safari, tap Share, then Add to Home Screen.
 
 The free service sleeps after 15 minutes, so the first load can take about a minute.
 
@@ -34,7 +55,7 @@ The free service sleeps after 15 minutes, so the first load can take about a min
 - Travel times are estimated from straight-line distance, not real transit data.
 - Visit lengths are fixed guesses by category.
 - Some places have no opening hours on OpenStreetMap and are marked "not verified".
-- Trips are saved only on your phone.
+- Saved trips belong to one browser. Clearing its data loses access; share links still work.
 - Place search uses the donated public Nominatim server
   ([usage policy](https://operations.osmfoundation.org/policies/nominatim/)): about one search a
   second for all users together, no search-as-you-type, and access can be blocked. More than a
