@@ -15,7 +15,7 @@ jobs:
         run: |
           set -o pipefail
           pytest --tb=short 2>&1 | tee pytest.log || {
-            summary=$(grep -E '^(E |FAILED|ERROR)' pytest.log | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            summary=$(tail -n 40 pytest.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error::$summary"
             exit 1
           }
