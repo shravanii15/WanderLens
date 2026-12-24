@@ -23,7 +23,9 @@ TRIP = {"city": "New York", "start_date": "2027-01-04", "days": [["N1", "N2"], [
 
 @pytest.fixture(scope="session")
 def database_url():
-    server = pgserver.get_server(Path(".cache/pgtest").resolve())
+    data = Path(".cache/pgtest").resolve()
+    data.parent.mkdir(exist_ok=True)  # absent in a fresh checkout
+    server = pgserver.get_server(data)
     admin = server.get_uri()
     with psycopg.connect(admin, autocommit=True) as conn:
         # A non-superuser owner, as on a hosted database such as Neon.
