@@ -1,0 +1,241 @@
+"""Choose days and visiting order with OR-Tools.
+
+Each (place, day) pair is its own node, so opening hours can differ by weekday.
+Travel times and visit lengths are estimates and are labelled as such.
+"""
+
+import datetime as dt
+import math
+
+from opening_hours import OpeningHours
+from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+from pydantic import BaseModel
+
+from wanderlens.places import Place
+
+PACE = {"relaxed": (600, 1080), "balanced": (570, 1170), "packed": (540, 1260)}
+VISIT_MINUTES = {
+    "museum": 150,
+    "gallery": 90,
+    "park": 90,
+    "zoo": 180,
+    "aquarium": 120,
+    "restaurant": 75,
+    "cafe": 45,
+    "bakery": 30,
+    "fast_food": 30,
+    "bar": 60,
+    "pub": 60,
+    "attraction": 75,
+    "viewpoint": 45,
+    "market": 60,
+    "marketplace": 60,
+    "theatre": 150,
+}
+DEFAULT_VISIT = 60
+SKIP_PENALTY = 100_000
+# cost, in travel minutes, of each stop above an even share of the trip
+CROWDED_DAY_PENALTY = 45
+
+
+class Stop(BaseModel):
+    place: Place
+    arrive: str
+    leave: str
+    travel_minutes: int
+    travel_mode: str | None
+    hours_note: str
+
+
+class Day(BaseModel):
+    date: dt.date
+    stops: list[Stop]
+
+
+class Skipped(BaseModel):
+    place: Place
+    reason: str
+
+
+class Plan(BaseModel):
+    days: list[Day]
+    skipped: list[Skipped]
+
+
+def travel(a: tuple[float, float], b: tuple[float, float]) -> tuple[int, str]:
+    """Estimated minutes: straight line plus 30% detour; walk when short, else transit."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (*a, *b))
+    h = (
+        math.sin((lat2 - lat1) / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    )
+    km = 2 * 6371 * math.asin(math.sqrt(h)) * 1.3
+    if km <= 1.6:
+        return math.ceil(km / 4.8 * 60), "walk"
+    return math.ceil(8 + km / 16 * 60), "transit or taxi"
+
+
+def open_windows(hours: str | None, date: dt.date) -> list[tuple[int, int]] | None:
+    """Open intervals in minutes after midnight; None when hours are unknown."""
+    if not hours:
+        return None
+    start = dt.datetime.combine(date, dt.time())
+    end = start + dt.timedelta(days=1)
+    try:
+        intervals = list(OpeningHours(hours).intervals(start, end))
+    except Exception:  # noqa: BLE001 - unreadable tag: treat as unknown, never guess
+        return None
+    windows = []
+    for begin, finish, state, _comment in intervals:
+        state_name = str(state).lower()
+        if "unknown" in state_name:
+            return None
+        if "open" in state_name:
+            windows.append(
+                (
+                    int((max(begin, start) - start).total_seconds() // 60),
+                    int((min(finish, end) - start).total_seconds() // 60),
+                )
+            )
+    return windows
+
+
+def build_plan(
+    places: list[Place],
+    start_date: dt.date,
+    days: int,
+    pace: str = "balanced",
+    hotel: Place | None = None,
+    seconds: int = 2,
+) -> Plan:
+    day_start, day_end = PACE[pace]
+    dates = [start_date + dt.timedelta(days=i) for i in range(days)]
+
+    # One node per place and distinct opening window, allowed on every day that shares it.
+    # Node 0 is the depot: the hotel, or a free start and end when there is none.
+    options: dict[tuple[int, int, int, str], list[int]] = {}
+    for p, place in enumerate(places):
+        visit = VISIT_MINUTES.get(place.category, DEFAULT_VISIT)
+        for d, date in enumerate(dates):
+            windows = open_windows(place.opening_hours, date)
+            if windows is None:
+                options.setdefault(
+                    (p, day_start, day_end - visit, "Hours not verified"), []
+                ).append(d)
+                continue
+            for opens, closes in windows:
+                lo, hi = max(opens, day_start), min(closes, day_end) - visit
+                if lo <= hi:
+                    note = f"Open {_clock(opens)}–{_clock(closes)} (OpenStreetMap)"
+                    options.setdefault((p, lo, hi, note), []).append(d)
+    nodes = [
+        None,
+        *((p, days_open, lo, hi, note) for (p, lo, hi, note), days_open in options.items()),
+    ]
+
+    def coords(i: int):
+        if nodes[i] is None:
+            return (hotel.lat, hotel.lon) if hotel else None
+        place = places[nodes[i][0]]
+        return place.lat, place.lon
+
+    def leg(i: int, j: int) -> tuple[int, str | None]:
+        a, b = coords(i), coords(j)
+        return travel(a, b) if a and b else (0, None)
+
+    def visit_of(i: int) -> int:
+        if nodes[i] is None:
+            return 0
+        return VISIT_MINUTES.get(places[nodes[i][0]].category, DEFAULT_VISIT)
+
+    manager = pywrapcp.RoutingIndexManager(len(nodes), days, 0)
+    routing = pywrapcp.RoutingModel(manager)
+
+    def travel_cost(i, j):
+        return leg(manager.IndexToNode(i), manager.IndexToNode(j))[0]
+
+    def elapsed(i, j):
+        return visit_of(manager.IndexToNode(i)) + travel_cost(i, j)
+
+    routing.SetArcCostEvaluatorOfAllVehicles(routing.RegisterTransitCallback(travel_cost))
+    routing.AddDimension(routing.RegisterTransitCallback(elapsed), 1440, 1440, False, "Time")
+    time = routing.GetDimensionOrDie("Time")
+    for d in range(days):
+        time.CumulVar(routing.Start(d)).SetRange(day_start, day_end)
+        time.CumulVar(routing.End(d)).SetRange(day_start, day_end)
+
+    # without this, one-stop days look cheapest because they need no travel
+    routing.AddDimension(
+        routing.RegisterUnaryTransitCallback(lambda i: int(manager.IndexToNode(i) != 0)),
+        0,
+        len(places),
+        True,
+        "Stops",
+    )
+    stop_count = routing.GetDimensionOrDie("Stops")
+    share = math.ceil(len(places) / days)
+    for d in range(days):
+        stop_count.SetCumulVarSoftUpperBound(routing.End(d), share, CROWDED_DAY_PENALTY)
+
+    copies: dict[int, list[int]] = {}
+    for n, node in enumerate(nodes[1:], start=1):
+        p, days_open, lo, hi, _ = node
+        index = manager.NodeToIndex(n)
+        time.CumulVar(index).SetRange(lo, hi)
+        routing.VehicleVar(index).SetValues([-1, *days_open])
+        copies.setdefault(p, []).append(index)
+    for indices in copies.values():
+        routing.AddDisjunction(indices, SKIP_PENALTY, 1)
+
+    params = pywrapcp.DefaultRoutingSearchParameters()
+    params.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PARALLEL_CHEAPEST_INSERTION
+    )
+    params.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+    )
+    params.time_limit.seconds = seconds
+    solution = routing.SolveWithParameters(params)
+
+    planned: set[int] = set()
+    result: list[Day] = []
+    for d, date in enumerate(dates):
+        stops: list[Stop] = []
+        previous = 0
+        index = routing.Start(d)
+        while solution and not routing.IsEnd(index):
+            n = manager.IndexToNode(index)
+            if n:
+                p, _, _, _, note = nodes[n]
+                arrive = solution.Min(time.CumulVar(index))
+                minutes, mode = leg(previous, n)
+                stops.append(
+                    Stop(
+                        place=places[p],
+                        arrive=_clock(arrive),
+                        leave=_clock(arrive + visit_of(n)),
+                        travel_minutes=minutes,
+                        travel_mode=mode,
+                        hours_note=note,
+                    )
+                )
+                planned.add(p)
+                previous = n
+            index = solution.Value(routing.NextVar(index))
+        result.append(Day(date=date, stops=stops))
+
+    skipped = [
+        Skipped(
+            place=place,
+            reason="Did not fit in the time available"
+            if p in copies
+            else "Closed, or not open long enough, during your trip hours",
+        )
+        for p, place in enumerate(places)
+        if p not in planned
+    ]
+    return Plan(days=result, skipped=skipped)
+
+
+def _clock(minutes: int) -> str:
+    return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
