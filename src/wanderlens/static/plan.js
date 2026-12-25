@@ -2,14 +2,16 @@
 // The itinerary, saved trips, sharing, and app start.
 
 let map, layer;
-let focusDay = null; // null shows every day on the map
+let focusDay = 0; // null shows every day
+let editing = false;
 
 const dayName = (iso, style = "long") => new Date(`${iso}T12:00`)
   .toLocaleDateString(undefined, { weekday: style, month: "short", day: "numeric" });
 
 function setTrip(out, { tripId = null, shared = false, dirty = false } = {}) {
   Object.assign(state, { trip: out.trip, plan: out.plan, hotel: out.hotel ?? state.hotel, tripId, shared, dirty });
-  focusDay = null;
+  focusDay = 0;
+  editing = false;
   persist();
 }
 
@@ -17,20 +19,26 @@ async function makePlan() {
   const ids = [...new Set(state.matches.map((m) => m.chosen).filter(Boolean))];
   if (!ids.length) throw new Error("Pick at least one match first.");
   if (!$("start").value) throw new Error("Choose your first day.");
-  status("Planning your days…", true);
+  fx.work("route", "Building your days", "Grouping nearby places and checking opening hours");
   const request = {
     place_ids: ids, start_date: $("start").value,
     days: Math.min(7, Math.max(1, Number($("days").value) || 1)),
     pace: $("pace").value, hotel_id: state.hotel?.place_id ?? null,
   };
-  const plan = await api("POST", "/api/plan", request);
+  let plan;
+  try {
+    // shown for at least a moment so the screen does not just flash
+    [plan] = await Promise.all([api("POST", "/api/plan", request), new Promise((done) => setTimeout(done, 900))]);
+  } finally {
+    fx.done();
+  }
   const trip = {
     city: $("city").value, start_date: request.start_date, pace: request.pace, hotel_id: request.hotel_id,
     days: plan.days.map((d) => d.stops.map((s) => s.place.place_id)),
   };
   setTrip({ trip, plan, hotel: state.hotel }, { dirty: true });
-  status("");
   show("plan");
+  fx.confetti();
 }
 
 // Every manual change asks the server to re-time the days in the new order.
@@ -50,22 +58,25 @@ function stopCard(stop, d, n) {
     await change(days);
   });
   const swap = (a, b) => move((days) => { [days[d][a], days[d][b]] = [days[d][b], days[d][a]]; });
+  const verified = !/not verified/i.test(stop.hours_note);
   const card = el("div", { className: "stop" },
-    el("span", { className: "time", textContent: `${stop.arrive} – ${stop.leave}` }),
-    el("strong", { textContent: `${n + 1}. ${stop.place.name}` }),
-    el("small", {}, `${stop.hours_note} · `, link(stop.place.source_url, "source"),
-      ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
+    el("div", { className: "place-row" }, tile(stop.place.category),
+      el("div", {}, el("span", { className: "time", textContent: `${stop.arrive} – ${stop.leave}` }),
+        el("strong", { textContent: stop.place.name }))),
+    el("span", { className: verified ? "badge ok" : "badge", textContent: stop.hours_note }));
   card.style.setProperty("--day", DAY_COLORS[d]);
-  if (stop.warning) card.append(el("br"), el("span", { className: "warn", textContent: `⚠ ${stop.warning}` }));
-  if (!state.shared) {
-    const up = el("button", { textContent: "↑", ariaLabel: `Move ${stop.place.name} earlier`, disabled: n === 0 });
+  if (stop.warning) card.append(" ", el("span", { className: "badge warn", textContent: `⚠ ${stop.warning}` }));
+  card.append(el("small", { className: "links" }, link(stop.place.source_url, "source"),
+    ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
+  if (editing && !state.shared) {
+    const up = el("button", { className: "ghost", textContent: "↑", ariaLabel: `Move ${stop.place.name} earlier`, disabled: n === 0 });
     up.onclick = swap(n, n - 1);
-    const down = el("button", { textContent: "↓", ariaLabel: `Move ${stop.place.name} later`, disabled: n === state.trip.days[d].length - 1 });
+    const down = el("button", { className: "ghost", textContent: "↓", ariaLabel: `Move ${stop.place.name} later`, disabled: n === state.trip.days[d].length - 1 });
     down.onclick = swap(n, n + 1);
     const day = el("select", { ariaLabel: `Day for ${stop.place.name}` },
       ...state.trip.days.map((_, i) => el("option", { value: i, textContent: `Day ${i + 1}`, selected: i === d })));
     day.onchange = move((days) => { days[Number(day.value)].push(...days[d].splice(n, 1)); });
-    const remove = el("button", { textContent: "✕", ariaLabel: `Remove ${stop.place.name}` });
+    const remove = el("button", { className: "ghost", textContent: "✕", ariaLabel: `Remove ${stop.place.name}` });
     remove.onclick = move((days) => { days[d].splice(n, 1); });
     card.append(el("div", { className: "tools" }, up, down, day, remove));
   }
@@ -84,31 +95,38 @@ function renderPlan() {
   $("plan-body").hidden = !state.plan;
   if (!state.plan) return;
   const { days, skipped } = state.plan;
-  $("plan-title").textContent = `${state.trip.city || "Your trip"} · ${days.length} ${days.length === 1 ? "day" : "days"}`;
+  const stops = days.reduce((sum, day) => sum + day.stops.length, 0);
+  $("plan-title").textContent = state.trip.city || "Your trip";
+  $("plan-sub").textContent = `${dayName(days[0].date, "short")} · ${plural(days.length, "day")} · ${plural(stops, "stop")}`;
   $("shared-note").hidden = !state.shared;
   $("save").hidden = state.shared || !saving;
   $("save").disabled = !state.dirty;
-  $("save").textContent = state.dirty ? "Save trip" : "Saved ✓";
+  $("save").textContent = state.dirty ? "💾 Save" : "Saved ✓";
   $("share").hidden = !saving;
+  $("edit").hidden = state.shared;
+  $("edit").textContent = editing ? "✓ Done editing" : "✏️ Edit plan";
+  if (focusDay !== null && focusDay >= days.length) focusDay = 0;
 
   const chip = (label, value) => {
     const button = el("button", { textContent: label, className: focusDay === value ? "on" : "" });
     button.onclick = () => { focusDay = value; renderPlan(); };
     return button;
   };
-  $("day-chips").replaceChildren(chip("All days", null), ...days.map((day, i) => chip(dayName(day.date, "short"), i)));
+  $("day-chips").replaceChildren(...days.map((day, i) => chip(`Day ${i + 1}`, i)), chip("All", null));
 
   const blocks = days.flatMap((day, d) => {
     if (focusDay !== null && focusDay !== d) return [];
     const items = day.stops.flatMap((stop, n) => [
       ...(stop.travel_mode ? [el("div", { className: "leg",
-        textContent: `↓ about ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}` })] : [el("div", { className: "leg" })]),
+        textContent: `${stop.travel_mode === "walk" ? "🚶" : "🚇"} about ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}` })] : []),
       stopCard(stop, d, n),
     ]);
+    const directions = link(day.stops.length ? mapsLink(day.stops) : "", "🧭 Open this day in Google Maps");
+    directions.className = "directions";
     return [el("div", {},
-      el("h3", { textContent: `Day ${d + 1}: ${dayName(day.date)}` }),
-      ...(items.length ? items : [el("p", { className: "hint", textContent: "Free day." })]),
-      ...(day.stops.length ? [el("p", {}, link(mapsLink(day.stops), "Open this day in Google Maps"))] : []))];
+      el("h3", { textContent: dayName(day.date) }),
+      ...(items.length ? items : [el("p", { className: "card hint", textContent: "Free day. Wander." })]),
+      ...(day.stops.length ? [directions] : []))];
   });
   if (skipped.length) {
     blocks.push(el("div", { className: "card" }, el("h3", { textContent: "Left out" }),
@@ -133,7 +151,7 @@ function drawMap(days) {
     if (focusDay !== null && focusDay !== d) return;
     const points = day.stops.map((s) => [s.place.lat, s.place.lon]);
     all.push(...points);
-    if (points.length > 1) L.polyline(points, { color: DAY_COLORS[d], weight: 3, dashArray: "6 7" }).addTo(layer);
+    if (points.length > 1) L.polyline(points, { color: DAY_COLORS[d], weight: 4, dashArray: "6 7", className: "flow-line" }).addTo(layer);
     day.stops.forEach((s, n) => {
       const badge = el("span", { textContent: n + 1 });
       badge.style.background = DAY_COLORS[d];
@@ -173,7 +191,7 @@ async function renderTrips() {
   const box = $("trips");
   if (!saving) return box.replaceChildren(el("p", { className: "card hint", textContent: "Saving is not set up on this server yet." }));
   const trips = await api("GET", "/api/trips");
-  if (!trips.length) return box.replaceChildren(el("p", { className: "card hint", textContent: "No saved trips yet." }));
+  if (!trips.length) return box.replaceChildren(el("p", { className: "card hint", textContent: "🧳 No saved trips yet. Save a plan and it lands here." }));
   box.replaceChildren(...trips.map((trip) => {
     const open = el("button", { className: "open" },
       el("strong", { textContent: trip.city || "Trip" }), el("br"),
@@ -184,7 +202,7 @@ async function renderTrips() {
       state.hotel = out.hotel;
       show("plan");
     });
-    const remove = el("button", { className: "secondary remove", textContent: "✕", ariaLabel: `Delete ${trip.city} trip` });
+    const remove = el("button", { className: "remove", textContent: "✕", ariaLabel: `Delete ${trip.city} trip` });
     remove.onclick = () => {
       if (!confirm(`Delete your ${trip.city} trip?`)) return;
       busy(remove, async () => {
@@ -223,6 +241,8 @@ async function start() {
   renderHotel();
   renderMentions();
   renderMatches();
+  renderChoices();
+  setStep(state.matches.length ? state.step : 1);
 
   saving = await api("GET", "/api/config").then((c) => c.saving).catch(() => false);
   const shareId = new URLSearchParams(location.search).get("share");
@@ -242,6 +262,8 @@ $("make").onclick = (e) => busy(e.target, makePlan);
 $("save").onclick = (e) => busy(e.target, async () => { await saveTrip(); status("Trip saved."); });
 $("share").onclick = (e) => busy(e.target, shareTrip);
 $("calendar").onclick = exportCalendar;
+$("edit").onclick = () => { editing = !editing; renderPlan(); };
+$("start-new").onclick = () => show("new");
 for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => show(tab.dataset.view);
 
 start();

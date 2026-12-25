@@ -7,82 +7,124 @@
   <meta name="description" content="Turn saved travel posts into a day-by-day plan.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="WanderLens">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#2b1d5c">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <header class="hero">
-    <h1>WanderLens</h1>
-    <p>Screenshots in. A day-by-day plan out.</p>
-  </header>
-
   <main>
     <div id="view-new">
-      <section class="card">
-        <h2><span class="step">1</span> Your trip</h2>
-        <label>City <input id="city" value="New York" autocomplete="off"></label>
-        <div class="row">
-          <label>First day <input id="start" type="date"></label>
-          <label>Days <input id="days" type="number" min="1" max="7" value="3" inputmode="numeric"></label>
-        </div>
-        <label>Pace
-          <select id="pace">
-            <option value="relaxed">Relaxed (10:00 to 18:00)</option>
-            <option value="balanced" selected>Balanced (9:30 to 19:30)</option>
-            <option value="packed">Packed (9:00 to 21:00)</option>
-          </select>
-        </label>
-        <label>Hotel or area (optional) <input id="hotel" placeholder="Name or street address"></label>
-        <button id="hotel-find" class="secondary">Set hotel</button>
-        <div id="hotel-result"></div>
-      </section>
+      <header class="hero">
+        <p class="brand">✈️ WanderLens</p>
+        <h1 id="step-title"></h1>
+        <p id="step-sub"></p>
+        <ol class="progress" aria-hidden="true"><li></li><li></li><li></li></ol>
+      </header>
 
-      <section class="card">
-        <h2><span class="step">2</span> Add places</h2>
-        <label class="button">📷 Add screenshots
+      <section id="step-1" class="step-panel">
+        <label class="drop">
+          <span class="drop-icon">📸</span>
+          <strong>Add screenshots</strong>
+          <span>Reels, posts, lists. Read on your phone, never uploaded.</span>
           <input id="photos" type="file" accept="image/*" multiple hidden>
         </label>
-        <p class="hint">Screenshots are read on your phone and are not uploaded.</p>
-        <textarea id="text" rows="4" placeholder="Or paste a caption or a list of places, one per line"></textarea>
-        <button id="read" class="secondary">Read text</button>
-        <ul id="mentions"></ul>
-        <div class="row">
-          <input id="manual" placeholder="Add a place by name">
-          <button id="add" class="secondary">Add</button>
+
+        <div class="card">
+          <h2>Where to?</h2>
+          <div id="city-chips" class="chips"></div>
+          <input id="city" value="New York" autocomplete="off" aria-label="City" placeholder="Or type a city">
         </div>
-        <button id="find">Find these places</button>
+
+        <details class="card">
+          <summary>✏️ Paste text or type a place</summary>
+          <textarea id="text" rows="4" placeholder="Paste a caption or a list, one place per line"></textarea>
+          <button id="read" class="ghost">Pick out the places</button>
+          <div class="row">
+            <input id="manual" placeholder="Or add one by name" aria-label="Place name">
+            <button id="add" class="ghost">Add</button>
+          </div>
+        </details>
+        <button id="example" class="text-button">No screenshots handy? Try an example</button>
+
+        <div id="found" class="card" hidden>
+          <h2 id="found-title"></h2>
+          <p class="hint">Tap a name to fix it.</p>
+          <ul id="mentions"></ul>
+          <button id="reset" class="text-button">Start over</button>
+        </div>
       </section>
 
-      <section class="card" id="matches-section" hidden>
-        <h2><span class="step">3</span> Check the matches</h2>
+      <section id="step-2" class="step-panel" hidden>
         <div id="matches"></div>
-        <button id="make">Make my plan</button>
       </section>
+
+      <section id="step-3" class="step-panel" hidden>
+        <div class="card">
+          <h2>📅 When?</h2>
+          <input id="start" type="date" aria-label="First day">
+          <div class="stepper">
+            <button id="less" class="ghost" aria-label="One day less">−</button>
+            <p><strong id="days-label"></strong></p>
+            <button id="more" class="ghost" aria-label="One day more">+</button>
+          </div>
+          <input id="days" type="hidden" value="3">
+        </div>
+        <div class="card">
+          <h2>⚡ How busy?</h2>
+          <div id="pace-tiles" class="tiles"></div>
+          <input id="pace" type="hidden" value="balanced">
+        </div>
+        <details class="card">
+          <summary>🏨 Add your hotel (optional)</summary>
+          <input id="hotel" placeholder="Name or street address" aria-label="Hotel">
+          <button id="hotel-find" class="ghost">Set hotel</button>
+          <div id="hotel-result"></div>
+        </details>
+      </section>
+
+      <div class="dock">
+        <button id="back" class="ghost" aria-label="Back" hidden>←</button>
+        <button id="find"></button>
+        <button id="next" hidden>Looks good →</button>
+        <button id="make" hidden>✨ Make my plan</button>
+      </div>
     </div>
 
     <div id="view-plan" hidden>
-      <p id="plan-empty" class="card hint">No plan yet. Add some places first.</p>
+      <div id="plan-empty" class="empty">
+        <span>🗺️</span>
+        <h2>No plan yet</h2>
+        <p class="hint">Add a few places and your days show up here.</p>
+        <button id="start-new">Plan a trip</button>
+      </div>
       <div id="plan-body" hidden>
-        <p id="shared-note" class="card" hidden>A friend shared this trip with you.</p>
-        <h2 id="plan-title"></h2>
-        <div id="day-chips" class="chips"></div>
+        <header class="hero">
+          <p class="brand">✈️ WanderLens</p>
+          <h1 id="plan-title"></h1>
+          <p id="plan-sub"></p>
+          <div class="quick">
+            <button id="save"></button>
+            <button id="share">📤 Share</button>
+            <button id="calendar">🗓️ Calendar</button>
+          </div>
+        </header>
+        <p id="shared-note" class="card" hidden>👋 A friend shared this trip with you.</p>
+        <div id="day-chips" class="chips sticky"></div>
         <div id="map"></div>
+        <button id="edit" class="text-button right"></button>
         <div id="plan"></div>
-        <div class="actions">
-          <button id="save">Save trip</button>
-          <button id="share" class="secondary">Share</button>
-          <button id="calendar" class="secondary">Add to calendar</button>
-        </div>
         <p class="hint">Travel times and visit lengths are estimates. Check hours before you go.</p>
       </div>
     </div>
 
     <div id="view-trips" hidden>
-      <h2>My trips</h2>
-      <p class="hint">Saved trips belong to this browser. Use Share to open one somewhere else.</p>
+      <header class="hero">
+        <p class="brand">✈️ WanderLens</p>
+        <h1>My trips</h1>
+        <p>Saved on this phone. Share one to open it elsewhere.</p>
+      </header>
       <div id="trips"></div>
     </div>
   </main>
@@ -93,12 +135,13 @@
     <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
   </footer>
   <nav>
-    <button data-view="new">➕ New</button>
-    <button data-view="plan">🗺️ Plan</button>
-    <button data-view="trips" id="trips-tab">🧳 Trips</button>
+    <button data-view="new"><span>✨</span>Create</button>
+    <button data-view="plan"><span>🗺️</span>Plan</button>
+    <button data-view="trips" id="trips-tab"><span>🧳</span>Trips</button>
   </nav>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/core.js"></script>
+  <script src="/static/fx.js"></script>
   <script src="/static/import.js"></script>
   <script src="/static/plan.js"></script>
 </body>

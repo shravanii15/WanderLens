@@ -6,8 +6,23 @@ const DAY_COLORS = ["#0f766e", "#b45309", "#7c3aed", "#be123c", "#1d4ed8", "#4d7
 const TRIP_FIELDS = ["city", "start", "days", "pace", "hotel"];
 
 // plan: what is on screen; tripId: set once saved; shared: opened from someone's link
-const state = { mentions: [], matches: [], hotel: null, plan: null, trip: null, tripId: null, dirty: false, shared: false };
+const state = { mentions: [], matches: [], hotel: null, plan: null, trip: null, tripId: null, dirty: false, shared: false, step: 1 };
 let saving = false; // whether the server has a database
+
+// Decoration only, chosen from the OpenStreetMap category.
+const KINDS = [
+  [/bakery|pastry/, "🥐", "#ffe8c7"], [/cafe|coffee/, "☕", "#efe0d2"], [/restaurant|fast_food|food|deli/, "🍽️", "#ffe0d6"],
+  [/bar|pub|nightclub/, "🍸", "#eadcff"], [/ice_cream|confectionery/, "🍦", "#ffdfea"], [/park|garden|nature/, "🌳", "#d8f3dc"],
+  [/museum|gallery|arts/, "🖼️", "#e3e0ff"], [/station|halt/, "🚉", "#dbeafe"], [/bridge|cycleway|footway/, "🌉", "#d6efff"],
+  [/theatre|cinema/, "🎭", "#ffe0f0"], [/shop|mall|market|department/, "🛍️", "#fff0c2"], [/hotel|hostel/, "🏨", "#e0f2f1"],
+  [/beach/, "🏖️", "#fdf1c7"], [/church|temple|worship|cathedral/, "⛪", "#ece8f5"], [/view|tower|attraction|monument|memorial/, "📸", "#fde2e4"],
+];
+function tile(category) {
+  const [, icon, tint] = KINDS.find(([pattern]) => pattern.test(category)) ?? [null, "📍", "#ece8f5"];
+  const node = el("span", { className: "tile", textContent: icon, ariaHidden: "true" });
+  node.style.setProperty("--tint", tint);
+  return node;
+}
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -69,6 +84,7 @@ function show(view) {
   for (const name of ["new", "plan", "trips"]) $(`view-${name}`).hidden = name !== view;
   for (const tab of document.querySelectorAll("nav button")) tab.classList.toggle("on", tab.dataset.view === view);
   window.scrollTo(0, 0);
+  document.querySelector(".dock").hidden = view !== "new";
   if (view === "plan") renderPlan();
   if (view === "trips") busy($("trips-tab"), renderTrips);
 }

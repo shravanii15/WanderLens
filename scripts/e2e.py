@@ -24,25 +24,36 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(BASE)
-    page.fill("#start", "2027-01-04")
+    page.wait_for_timeout(600)
+    page.screenshot(path=OUT / "step1.png")
 
     page.set_input_files("#photos", str(OUT / "input.png"))
+    page.wait_for_selector("#work .scan img")
+    page.wait_for_timeout(300)
+    page.screenshot(path=OUT / "scanning.png")
     page.wait_for_selector("#mentions li", timeout=90_000)
     ocr = page.eval_on_selector_all("#mentions input", "els => els.map(e => e.value)")
     print("read from screenshot:", ocr)
 
+    page.click("summary >> text=Paste text")
     page.fill("#text", "📍 Museum of Modern Art\n📍 Katz's Delicatessen\n📍 Brooklyn Bridge")
     page.click("#read")
     page.wait_for_function("document.querySelectorAll('#mentions li').length >= 6")
     page.click("#find")
-    page.wait_for_function("document.querySelectorAll('.match').length >= 6", timeout=60_000)
-    page.wait_for_function("!document.querySelector('#find').disabled", timeout=60_000)
+    page.wait_for_selector("#next", timeout=60_000)
     for box in page.query_selector_all(".match"):
-        select = box.query_selector("select")
-        chosen = select.eval_on_selector("option:checked", "o => o.textContent") if select else None
-        print(f"{box.query_selector('strong').inner_text()!r} -> {chosen}")
+        print("match:", box.inner_text().replace("\n", " | "))
+    page.wait_for_timeout(600)
+    page.screenshot(path=OUT / "step2.png")
+    page.click("#next")
+    page.fill("#start", "2027-01-04")
+    page.wait_for_timeout(600)
+    page.screenshot(path=OUT / "step3.png")
 
     page.click("#make")
+    page.wait_for_selector("#work .route")
+    page.wait_for_timeout(600)
+    page.screenshot(path=OUT / "planning.png")
     page.wait_for_selector("#plan h3", timeout=60_000)
     page.wait_for_timeout(2500)
     print(page.inner_text("#plan"))
@@ -52,6 +63,7 @@ with sync_playwright() as p:
     page.screenshot(path=OUT / "full.png", full_page=True)
 
     # reorder, save, reload
+    page.click("#edit")
     first = page.inner_text(".stop strong >> nth=0")
     page.click(".stop >> nth=0 >> button[aria-label$=later]")
     page.wait_for_function(
