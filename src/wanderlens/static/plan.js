@@ -38,7 +38,6 @@ async function makePlan() {
   };
   setTrip({ trip, plan, hotel: state.hotel }, { dirty: true });
   show("plan");
-  fx.confetti();
 }
 
 // Every manual change asks the server to re-time the days in the new order.
@@ -64,8 +63,8 @@ function stopCard(stop, d, n) {
     el("strong", { textContent: stop.place.name })));
   const body = el("div", { className: "stop-body" },
     el("span", { className: verified ? "badge ok" : "badge", textContent: stop.hours_note }));
-  if (stop.warning) body.append(" ", el("span", { className: "badge warn", textContent: `⚠ ${stop.warning}` }));
-  const go = link(directionsTo(stop), "🚇 Take me there");
+  if (stop.warning) body.append(" ", el("span", { className: "badge warn", textContent: stop.warning }));
+  const go = link(directionsTo(stop), "Take me there");
   go.className = "go";
   body.append(go, el("small", { className: "links" }, link(stop.place.source_url, "source"),
     ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
@@ -110,10 +109,10 @@ function renderPlan() {
   $("shared-note").hidden = !state.shared;
   $("save").hidden = state.shared || !saving;
   $("save").disabled = !state.dirty;
-  $("save").textContent = state.dirty ? "💾 Save" : "Saved ✓";
+  $("save").textContent = state.dirty ? "Save" : "Saved";
   $("share").hidden = !saving;
   $("edit").hidden = state.shared;
-  $("edit").textContent = editing ? "✓ Done editing" : "✏️ Edit plan";
+  $("edit").textContent = editing ? "Done editing" : "Edit plan";
   if (focusDay !== null && focusDay >= days.length) focusDay = 0;
 
   const chip = (label, value) => {
@@ -127,14 +126,14 @@ function renderPlan() {
     if (focusDay !== null && focusDay !== d) return [];
     const items = day.stops.flatMap((stop, n) => [
       ...(stop.travel_mode ? [el("div", { className: "leg",
-        textContent: `${stop.travel_mode === "walk" ? "🚶" : "🚇"} about ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}` })] : []),
+        textContent: `About ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}` })] : []),
       stopCard(stop, d, n),
     ]);
-    const directions = link(day.stops.length ? mapsLink(day.stops) : "", "🧭 Open this day in Google Maps");
+    const directions = link(day.stops.length ? mapsLink(day.stops) : "", "Open this day in Google Maps");
     directions.className = "directions";
     return [el("div", {},
       el("h3", { textContent: dayName(day.date) }),
-      ...(items.length ? items : [el("p", { className: "card hint", textContent: "Free day. Wander." })]),
+      ...(items.length ? items : [el("p", { className: "card hint", textContent: "Nothing planned. A free day." })]),
       ...(day.stops.length ? [directions] : []))];
   });
   if (skipped.length) {
@@ -200,7 +199,7 @@ async function renderTrips() {
   const box = $("trips");
   if (!saving) return box.replaceChildren(el("p", { className: "card hint", textContent: "Saving is not set up on this server yet." }));
   const trips = await api("GET", "/api/trips");
-  if (!trips.length) return box.replaceChildren(el("p", { className: "card hint", textContent: "🧳 No saved trips yet. Save a plan and it lands here." }));
+  if (!trips.length) return box.replaceChildren(el("p", { className: "card hint", textContent: "No saved trips yet. Save a plan and it lands here." }));
   box.replaceChildren(...trips.map((trip) => {
     const open = el("button", { className: "open" },
       el("strong", { textContent: trip.city || "Trip" }), el("br"),
@@ -252,6 +251,7 @@ async function start() {
   renderMatches();
   renderChoices();
   setStep(state.matches.length ? state.step : 1);
+  loadHome().catch(() => status("Ideas could not load."));
 
   saving = await api("GET", "/api/config").then((c) => c.saving).catch(() => false);
   const shareId = new URLSearchParams(location.search).get("share");

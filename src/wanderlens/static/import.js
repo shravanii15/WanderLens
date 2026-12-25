@@ -17,6 +17,7 @@ function addMentions(names) {
 }
 
 function renderMentions() {
+  renderFeed();
   $("mentions").replaceChildren(...state.mentions.map((name, i) => {
     const input = el("input", { value: name, ariaLabel: "Place name" });
     input.onchange = () => { state.mentions[i] = input.value.trim(); persist(); };
@@ -27,7 +28,7 @@ function renderMentions() {
   const count = state.mentions.length;
   $("found").hidden = !count;
   $("example").hidden = !!count || $("city").value !== "New York";
-  $("found-title").textContent = `📍 ${plural(count, "place")} found`;
+  $("found-title").textContent = `${plural(count, "place")} found`;
   $("find").hidden = !count || state.step !== 1;
   $("find").textContent = `Find ${plural(count, "place")} →`;
 }
@@ -85,7 +86,7 @@ async function findPlaces() {
       const options = await api("POST", "/api/places/search", { query: names[i], city });
       const chosen = options.length && options[0].confidence >= 0.6 ? options[0].place_id : "";
       known.set(names[i], { query: names[i], city, options, chosen });
-      if (chosen) fx.pop(`✓ ${options[0].name}`);
+      if (chosen) fx.pop(options[0].name);
     }
     matches.push(known.get(names[i]));
   }
@@ -104,7 +105,7 @@ function renderMatches() {
     const box = el("div", { className: "match" });
     if (!match.options.length) {
       box.classList.add("unsure");
-      box.append(cover(), el("strong", { textContent: match.query }),
+      box.append(cover(null, match.query), el("strong", { textContent: match.query }),
         el("small", { textContent: "Not found. Go back and check the spelling." }));
       return box;
     }
@@ -119,7 +120,7 @@ function renderMatches() {
       const place = match.options.find((p) => p.place_id === match.chosen);
       const change = el("button", { className: "text-button", textContent: "Change" });
       change.onclick = () => { select.hidden = !select.hidden; };
-      head.replaceChildren(cover(place), el("strong", { textContent: place?.name ?? match.query }),
+      head.replaceChildren(cover(place, place?.name ?? match.query), el("strong", { textContent: place?.name ?? match.query }),
         el("small", {}, ...(place ? [`${shortAddress(place)} · `, link(place.source_url, "source")]
           : ["Which one did you mean?"])), change);
     };
@@ -135,9 +136,7 @@ const STEPS = [
   ["Did we get these right?", "Tap Change if one looks wrong."],
   ["Shape your days", "Dates and pace, then you're done."],
 ];
-const PACES = { relaxed: ["🌿", "Relaxed", "10 to 6"], balanced: ["🚶", "Balanced", "9:30 to 7:30"], packed: ["🔥", "Packed", "9 to 9"] };
-const CITIES = ["New York", "London", "Mumbai", "Delhi", "Chicago", "San Francisco"];
-
+const PACES = { relaxed: ["Relaxed", "10 to 6"], balanced: ["Balanced", "9:30 to 7:30"], packed: ["Packed", "9 to 9"] };
 function setStep(step) {
   state.step = step;
   $("step-title").textContent = STEPS[step - 1][0];
@@ -153,17 +152,12 @@ function setStep(step) {
 }
 
 function renderChoices() {
-  $("city-chips").replaceChildren(...CITIES.map((city) => {
-    const chip = el("button", { textContent: city, className: $("city").value === city ? "on" : "" });
-    chip.onclick = () => { $("city").value = city; renderChoices(); renderMentions(); persist(); };
-    return chip;
-  }));
   $("days-label").textContent = plural(Number($("days").value), "day");
   $("less").disabled = Number($("days").value) <= 1;
   $("more").disabled = Number($("days").value) >= 7;
-  $("pace-tiles").replaceChildren(...Object.entries(PACES).map(([value, [icon, name, hours]]) => {
+  $("pace-tiles").replaceChildren(...Object.entries(PACES).map(([value, [name, hours]]) => {
     const button = el("button", { className: $("pace").value === value ? "on" : "" },
-      el("span", { textContent: icon }), name, el("small", { textContent: hours }));
+      name, el("small", { textContent: hours }));
     button.onclick = () => { $("pace").value = value; renderChoices(); persist(); };
     return button;
   }));
@@ -175,7 +169,7 @@ function renderHotel() {
   const clear = el("button", { className: "text-button", textContent: "Remove hotel" });
   clear.onclick = () => { state.hotel = null; $("hotel").value = ""; renderHotel(); persist(); };
   $("hotel-result").replaceChildren(
-    el("p", { className: "hint" }, `✅ ${hotel.address} · `, link(hotel.source_url, "source")), clear);
+    el("p", { className: "hint" }, `${hotel.address} · `, link(hotel.source_url, "source")), clear);
 }
 
 $("read").onclick = (e) => busy(e.target, () => readText($("text").value));
@@ -199,7 +193,7 @@ $("hotel-find").onclick = (e) => busy(e.target, async () => {
   status("Hotel set. Check the address shown.");
 });
 for (const id of TRIP_FIELDS) $(id).onchange = persist;
-$("city").onchange = () => { renderChoices(); renderMentions(); persist(); };
+$("city").onchange = () => { renderChoices(); renderMentions(); persist(); applyTheme(); };
 $("back").onclick = () => setStep(state.step - 1);
 $("next").onclick = () => {
   if (!state.matches.some((m) => m.chosen)) return status("Pick at least one place first.");

@@ -111,8 +111,11 @@ with sync_playwright() as p:
     helper.wait_for_selector("#guide details")
     print("emergency:", helper.inner_text("a.sos"))
     helper.click("#nearby button >> text=Pharmacy")
-    helper.wait_for_selector("#nearby-results a.go", timeout=60_000)
-    print("nearby:", helper.inner_text("#nearby-results").replace("\n", " | ")[:300])
+    helper.wait_for_selector("#sheet a.go")  # usable at once
+    helper.wait_for_selector("#results .spot, #results p:has-text('not answering')", timeout=60_000)
+    helper.screenshot(path=OUT / "sheet.png")
+    print("nearby:", helper.inner_text("#results").replace("\n", " | ")[:300])
+    helper.click("#sheet >> text=Close")
     helper.click("#guide summary >> nth=0")
     helper.wait_for_timeout(600)
     helper.screenshot(path=OUT / "help.png", full_page=True)

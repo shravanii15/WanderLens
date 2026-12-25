@@ -30,6 +30,7 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
 8. **First use:** let people build a plan without signing up. Sign in only to save or sync.
 9. **Release order:** put a small version in front of real users early (screenshot or pasted text to places to map), then add import routes and the optimiser.
 10. **Help me now and city cards** (an addition to the scope): emergency numbers, nearest essentials from OpenStreetMap (Overpass, queried from the phone), directions to the hotel, and a New York card written by hand from official pages with a source on every line.
+12. **Look and ideas:** logo, a photo feed of suggested places per city (names are a hand-picked list; ids and photos come from Wikidata and Wikimedia Commons), and a background the person chooses. API requests are rate limited.
 11. **Photos:** Wikimedia Commons, only for the item OpenStreetMap links to the place, with author and licence shown.
 
 ## 3. Stack

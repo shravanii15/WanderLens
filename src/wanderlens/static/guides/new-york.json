@@ -2,26 +2,26 @@
   "city": "New York",
   "checked": "2026-12-24",
   "sections": [
-    { "icon": "🚇", "title": "Subway and bus", "items": [
+    { "title": "Subway and bus", "items": [
       { "text": "A ride is $3 for most people. Tap your own contactless card or phone at the turnstile. No tap on the way out.", "source": "https://www.mta.info/fares-tolls/subway-bus" },
       { "text": "After $35 of subway and local bus rides in 7 days, the rest are free. Use the same card or phone every time.", "source": "https://www.mta.info/fares-tolls/subway-bus" },
       { "text": "One free transfer within two hours of paying.", "source": "https://www.mta.info/fares-tolls/subway-bus" },
       { "text": "MetroCards are no longer sold.", "source": "https://www.mta.info/fares-tolls/subway-bus" }
     ] },
-    { "icon": "✈️", "title": "From JFK", "items": [
+    { "title": "From JFK", "items": [
       { "text": "AirTrain ($8.75) to Jamaica or Howard Beach, then the subway ($3). $11.75 in total for most riders.", "source": "https://www.mta.info/guides/airports/jfk" },
       { "text": "Faster: AirTrain to Jamaica, then the Long Island Rail Road. $14 or $16 for most riders.", "source": "https://www.mta.info/guides/airports/jfk" },
       { "text": "Yellow taxi to Manhattan: $70 flat fare, plus surcharges, tolls and tip. Weekdays 4 to 8 PM add $5.", "source": "https://portal.311.nyc.gov/article/?kanumber=KA-01245" }
     ] },
-    { "icon": "🛬", "title": "From LaGuardia and Newark", "items": [
+    { "title": "From LaGuardia and Newark", "items": [
       { "text": "LaGuardia: the Q70 bus is free and connects to the subway at Jackson Heights-Roosevelt Av / 74 St-Broadway.", "source": "https://www.mta.info/guides/airports/laguardia" },
       { "text": "Newark: AirTrain to the airport train station, then NJ Transit to Midtown, about 30 minutes, listed at $17.25.", "source": "https://www.newarkairport.com/transportation/public-transport" }
     ] },
-    { "icon": "⛴️", "title": "Ferries", "items": [
+    { "title": "Ferries", "items": [
       { "text": "The Staten Island Ferry is free, no ticket needed. It runs between Whitehall (Manhattan) and St. George (Staten Island).", "source": "https://www.siferry.com/" },
       { "text": "NYC Ferry is $5 one way. Buy in the NYC Ferry app or at machines on the landings. Transfers between NYC Ferry routes are free for 120 minutes.", "source": "https://www.ferry.nyc/ticketing-info/" }
     ] },
-    { "icon": "🆘", "title": "Emergencies", "items": [
+    { "title": "Emergencies", "items": [
       { "text": "Call 911 for anything that could endanger life or property. If you cannot call, you can text 911 (English or Spanish).", "source": "https://portal.311.nyc.gov/article/?kanumber=KA-03309" }
     ] }
   ]

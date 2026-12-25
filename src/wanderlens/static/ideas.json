@@ -1,0 +1,302 @@
+{
+ "cities": {
+  "New York": [
+   {
+    "name": "Central Park",
+    "wikidata": "Q160409",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Southwest_corner_of_Central_Park%2C_looking_east%2C_NYC.jpg/960px-Southwest_corner_of_Central_Park%2C_looking_east%2C_NYC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Ed Yourdon from New York City, USA · CC BY-SA 2.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Southwest_corner_of_Central_Park,_looking_east,_NYC.jpg"
+    }
+   },
+   {
+    "name": "Brooklyn Bridge",
+    "wikidata": "Q125006",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/NYCBrooklynBridge.jpg/960px-NYCBrooklynBridge.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Taken by Jeffrey Bary, uploaded by CPack · CC BY 2.0",
+     "source": "https://commons.wikimedia.org/wiki/File:NYCBrooklynBridge.jpg"
+    }
+   },
+   {
+    "name": "Times Square",
+    "wikidata": "Q11259",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/New_york_times_square-terabass.jpg/960px-New_york_times_square-terabass.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Terabass · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:New_york_times_square-terabass.jpg"
+    }
+   },
+   {
+    "name": "High Line",
+    "wikidata": "Q843869",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Highline_02.jpg/960px-Highline_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Wil Fyfordy · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Highline_02.jpg"
+    }
+   },
+   {
+    "name": "Grand Central Terminal",
+    "wikidata": "Q11290",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Image-Grand_central_Station_Outside_Night_2.jpg/960px-Image-Grand_central_Station_Outside_Night_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Fcb981 ; Eric Baetscher (attribution req · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Image-Grand_central_Station_Outside_Night_2.jpg"
+    }
+   },
+   {
+    "name": "MoMA",
+    "wikidata": "Q188740",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/MoMa_NY_USA_1.jpg/960px-MoMa_NY_USA_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "hibino · CC BY 2.0",
+     "source": "https://commons.wikimedia.org/wiki/File:MoMa_NY_USA_1.jpg"
+    }
+   },
+   {
+    "name": "The Met",
+    "wikidata": "Q160236",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Metropolitan_Museum_of_Art_%28The_Met%29_-_Central_Park%2C_NYC.jpg/960px-Metropolitan_Museum_of_Art_%28The_Met%29_-_Central_Park%2C_NYC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Hugo Schneider · CC BY-SA 2.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_(The_Met)_-_Central_Park,_NYC.jpg"
+    }
+   },
+   {
+    "name": "Statue of Liberty",
+    "wikidata": "Q9202",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Statue_of_Liberty_and_a_sightseeing_boat%2C_Liberty_Island%2C_New_York.jpg/960px-Statue_of_Liberty_and_a_sightseeing_boat%2C_Liberty_Island%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Christian David · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty_and_a_sightseeing_boat,_Liberty_Island,_New_York.jpg"
+    }
+   },
+   {
+    "name": "Empire State Building",
+    "wikidata": "Q9188",
+    "photo": {
+     "url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Empire_State_Building_%28aerial_view%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+     "credit": "Sam Valadi · Public domain",
+     "source": "https://commons.wikimedia.org/wiki/File:Empire_State_Building_(aerial_view).jpg"
+    }
+   },
+   {
+    "name": "Chelsea Market",
+    "wikidata": "Q5090112",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Chesea_Market_from_south.jpg/960px-Chesea_Market_from_south.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Beyond My Ken · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Chesea_Market_from_south.jpg"
+    }
+   },
+   {
+    "name": "Katz's Delicatessen",
+    "wikidata": "Q2611788",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Lozupone_katz2.png/960px-Lozupone_katz2.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Alex Lozupone · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Lozupone_katz2.png"
+    }
+   }
+  ],
+  "London": [
+   {
+    "name": "Tower Bridge",
+    "wikidata": "Q83125",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/London_-_London_Tower_Bridge_-_140806_171049.jpg/960px-London_-_London_Tower_Bridge_-_140806_171049.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Barcex · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:London_-_London_Tower_Bridge_-_140806_171049.jpg"
+    }
+   },
+   {
+    "name": "British Museum",
+    "wikidata": "Q6373",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/British_Museum_from_NE_2_%28cropped%29.JPG/960px-British_Museum_from_NE_2_%28cropped%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Ham · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:British_Museum_from_NE_2_(cropped).JPG"
+    }
+   },
+   {
+    "name": "Big Ben",
+    "wikidata": "Q41225",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster%2C_London.jpg/960px-Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster%2C_London.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Christian David · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster,_London.jpg"
+    }
+   },
+   {
+    "name": "London Eye",
+    "wikidata": "Q160659",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/London_Eye_seen_from_the_north_bank_of_the_Thames%2C_London.jpg/960px-London_Eye_seen_from_the_north_bank_of_the_Thames%2C_London.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Christian David · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:London_Eye_seen_from_the_north_bank_of_the_Thames,_London.jpg"
+    }
+   },
+   {
+    "name": "Borough Market",
+    "wikidata": "Q894072",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Borough_Market_%284701274756%29.jpg/960px-Borough_Market_%284701274756%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Jeremy Keith from Brighton & Hove, Unite · CC BY 2.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Borough_Market_(4701274756).jpg"
+    }
+   },
+   {
+    "name": "Tate Modern",
+    "wikidata": "Q193375",
+    "photo": {
+     "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Tate_Modern_viewed_from_Thames_Pleasure_Boat_-_geograph.org.uk_-_307445.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+     "credit": "Christine Matthews · CC BY-SA 2.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Tate_Modern_viewed_from_Thames_Pleasure_Boat_-_geograph.org.uk_-_307445.jpg"
+    }
+   },
+   {
+    "name": "Buckingham Palace",
+    "wikidata": "Q42182",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Buckingham_Palace%2C_London_-_April_2009.jpg/960px-Buckingham_Palace%2C_London_-_April_2009.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Diliff · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Buckingham_Palace,_London_-_April_2009.jpg"
+    }
+   },
+   {
+    "name": "Camden Market",
+    "wikidata": "Q1028420",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/London_-_Camden_Town_by_Horst_Michael_Lechner.jpg/960px-London_-_Camden_Town_by_Horst_Michael_Lechner.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Horst Michael Lechner · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:London_-_Camden_Town_by_Horst_Michael_Lechner.jpg"
+    }
+   }
+  ],
+  "Mumbai": [
+   {
+    "name": "Gateway of India",
+    "wikidata": "Q864862",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Mumbai_03-2016_30_Gateway_of_India.jpg/960px-Mumbai_03-2016_30_Gateway_of_India.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "A.Savin · FAL",
+     "source": "https://commons.wikimedia.org/wiki/File:Mumbai_03-2016_30_Gateway_of_India.jpg"
+    }
+   },
+   {
+    "name": "Marine Drive",
+    "wikidata": "Q985828",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Mumbai_03-2016_46_evening_at_Marine_Drive.jpg/960px-Mumbai_03-2016_46_evening_at_Marine_Drive.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "A.Savin · FAL",
+     "source": "https://commons.wikimedia.org/wiki/File:Mumbai_03-2016_46_evening_at_Marine_Drive.jpg"
+    }
+   },
+   {
+    "name": "Elephanta Caves",
+    "wikidata": "Q649384",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Elephanta_Caves%2C_India.jpg/960px-Elephanta_Caves%2C_India.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Vyacheslav Argenberg · CC BY 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Elephanta_Caves,_India.jpg"
+    }
+   },
+   {
+    "name": "Haji Ali Dargah",
+    "wikidata": "Q542756",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Mumbai_03-2016_13_Haji_Ali_Dargah.jpg/960px-Mumbai_03-2016_13_Haji_Ali_Dargah.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "A.Savin · FAL",
+     "source": "https://commons.wikimedia.org/wiki/File:Mumbai_03-2016_13_Haji_Ali_Dargah.jpg"
+    }
+   },
+   {
+    "name": "Sanjay Gandhi National Park",
+    "wikidata": "Q648907",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Sanjay_Gandhi_National_Park.JPG/960px-Sanjay_Gandhi_National_Park.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Patrice78500 · CC BY-SA 3.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Sanjay_Gandhi_National_Park.JPG"
+    }
+   }
+  ],
+  "Delhi": [
+   {
+    "name": "India Gate",
+    "wikidata": "Q245347",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/India_Gate_in_New_Delhi_03-2016.jpg/960px-India_Gate_in_New_Delhi_03-2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "A.Savin · FAL",
+     "source": "https://commons.wikimedia.org/wiki/File:India_Gate_in_New_Delhi_03-2016.jpg"
+    }
+   },
+   {
+    "name": "Qutb Minar",
+    "wikidata": "Q187635",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Madrasa_and_tomb_of_Alauddin_Khalji_2.jpg/960px-Madrasa_and_tomb_of_Alauddin_Khalji_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Akbarzoda · CC BY-SA 4.0",
+     "source": "https://commons.wikimedia.org/wiki/File:Madrasa_and_tomb_of_Alauddin_Khalji_2.jpg"
+    }
+   },
+   {
+    "name": "Red Fort",
+    "wikidata": "Q45957",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Red_Fort%2C_Delhi_by_alexfurr.jpg/960px-Red_Fort%2C_Delhi_by_alexfurr.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Alex Furr · Attribution",
+     "source": "https://commons.wikimedia.org/wiki/File:Red_Fort,_Delhi_by_alexfurr.jpg"
+    }
+   },
+   {
+    "name": "Lotus Temple",
+    "wikidata": "Q940843",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Lotus_temple_daytime.jpg/960px-Lotus_temple_daytime.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "credit": "Muhammad Mahdi Karim · GFDL 1.2",
+     "source": "https://commons.wikimedia.org/wiki/File:Lotus_temple_daytime.jpg"
+    }
+   }
+  ]
+ },
+ "themes": [
+  {
+   "name": "Fuji",
+   "wikidata": "Q39231",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Kodaki_fuji_frm_shojinko_refurb.jpg/960px-Kodaki_fuji_frm_shojinko_refurb.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "credit": "名古屋太郎, (edited by Hannes_24) · CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kodaki_fuji_frm_shojinko_refurb.jpg"
+   }
+  },
+  {
+   "name": "Taj",
+   "wikidata": "Q9141",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Taj_Mahal_%28Edited%29.jpeg/960px-Taj_Mahal_%28Edited%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "credit": "Yann; edited by Jim Carter · CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Taj_Mahal_(Edited).jpeg"
+   }
+  },
+  {
+   "name": "Alps",
+   "wikidata": "Q1374",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/0_106_Walliser_Alpen_-_Matterhorn.jpg/960px-0_106_Walliser_Alpen_-_Matterhorn.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "credit": "W. Bulach · CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:0_106_Walliser_Alpen_-_Matterhorn.jpg"
+   }
+  },
+  {
+   "name": "Paris",
+   "wikidata": "Q243",
+   "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/960px-Tour_Eiffel_Wikimedia_Commons.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "credit": "Benh LIEU SONG · Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg"
+   }
+  }
+ ]
+}

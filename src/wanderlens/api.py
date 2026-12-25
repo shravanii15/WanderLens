@@ -9,12 +9,13 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only
+from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
 from wanderlens.planner import Plan, build_plan, schedule
 
@@ -118,10 +119,28 @@ def create_app(places: PlaceService | None = None, store: TripStore | None = Non
         except httpx.HTTPError as error:
             raise HTTPException(502, "OpenStreetMap search is unavailable. Try again.") from error
 
+    limiter = RateLimiter()
+
     @app.middleware("http")
-    async def revalidate(request: Request, call_next):
+    async def guard_requests(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/api/") and path != "/api/health":
+            forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            client = forwarded or (request.client.host if request.client else "unknown")
+            # place searches reach a shared free service, so they get a tighter limit
+            bucket, limit = ("search", 60) if path == "/api/places/search" else ("api", 180)
+            if not limiter.allow(f"{bucket}:{client}", limit):
+                return JSONResponse(
+                    {"detail": "Too many requests. Wait a minute and try again."},
+                    status_code=429,
+                    headers={"Retry-After": "60"},
+                )
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(self)"
         return response
 
     @app.get("/api/health")

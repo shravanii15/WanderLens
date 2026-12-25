@@ -1,13 +1,11 @@
 "use strict";
-// Motion only: the working overlay, confetti and the header scene. No app logic.
-
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The screen shown while the app is working: reading, searching or planning.
 
 const SCENES = {
   scan: () => '<div class="scan"><img alt=""><i></i></div>',
-  radar: () => '<div class="radar"><i></i><i></i><i></i><span>📍</span></div>',
+  radar: () => '<div class="spinner"></div>',
   route: () => '<svg class="route" viewBox="0 0 220 130"><path pathLength="1" d="M18 108 C60 20 92 130 126 66 S182 20 202 34"/>' +
-    '<circle cx="18" cy="108" r="8"/><circle cx="126" cy="66" r="8"/><circle cx="202" cy="34" r="8"/></svg>',
+    '<circle cx="18" cy="108" r="6"/><circle cx="126" cy="66" r="6"/><circle cx="202" cy="34" r="6"/></svg>',
 };
 
 let imageUrl;
@@ -42,26 +40,4 @@ const fx = {
     document.getElementById("work")?.remove();
     URL.revokeObjectURL(imageUrl);
   },
-  confetti() {
-    if (calm()) return;
-    const colors = ["#ff5c8a", "#ffb347", "#7cf5d0", "#8ab4ff", "#c792ff"];
-    const box = el("div", { className: "confetti", ariaHidden: "true" },
-      ...Array.from({ length: 70 }, (_, i) => {
-        const bit = el("i");
-        bit.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % colors.length]};` +
-          `animation-delay:${Math.random() * 0.5}s;animation-duration:${1.6 + Math.random() * 1.4}s;--drift:${(Math.random() - 0.5) * 160}px`;
-        return bit;
-      }));
-    document.body.append(box);
-    setTimeout(() => box.remove(), 3600);
-  },
 };
-
-// A dotted flight path with a plane on it, behind every header.
-for (const hero of document.querySelectorAll(".hero")) {
-  const plane = calm() ? "" : '<text font-size="17" dy="6" text-anchor="middle">✈️<animateMotion dur="9s" repeatCount="indefinite" rotate="auto">' +
-    '<mpath href="#flight"/></animateMotion></text>';
-  const first = !document.getElementById("flight");
-  hero.insertAdjacentHTML("afterbegin", `<svg class="sky" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path ${first ? 'id="flight"' : ""} d="M-30 30 C90 -8 210 44 430 6"/>${plane}</svg>`);
-}

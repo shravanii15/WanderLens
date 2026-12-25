@@ -20,13 +20,13 @@ async function fetchPhoto(id) {
   };
 }
 
-// A picture frame that shows a colourful placeholder until (or unless) a photo arrives.
-function cover(place) {
-  const [icon, tint] = kindOf(place?.category ?? "");
-  const frame = el("figure", { className: "cover" }, el("span", { className: "cover-icon", textContent: icon, ariaHidden: "true" }));
-  frame.style.setProperty("--tint", tint);
-  const id = place?.wikidata;
+// A picture frame: the photo if the place has one, otherwise its initial on a quiet tone.
+function cover(place, name = place?.name ?? "?") {
+  const frame = el("figure", { className: "cover" }, el("span", { className: "cover-icon", textContent: name.charAt(0).toUpperCase(), ariaHidden: "true" }));
+  frame.style.setProperty("--tint", tone(name));
+  const id = place?.photo ? `ready:${place.photo.url}` : place?.wikidata;
   if (!id) return frame;
+  if (place.photo) photoCache.set(id, Promise.resolve(place.photo));
   if (!photoCache.has(id)) photoCache.set(id, fetchPhoto(id).catch(() => { photoCache.delete(id); return null; }));
   photoCache.get(id).then((photo) => {
     if (!photo) return;

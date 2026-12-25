@@ -7,17 +7,19 @@
   <meta name="description" content="Turn saved travel posts into a day-by-day plan.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="WanderLens">
-  <meta name="theme-color" content="#2b1d5c">
+  <meta name="theme-color" content="#faf8f5">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="icon" href="/static/logo.svg">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
   <main>
+    <button class="theme-button" aria-label="Change background"><i data-icon="scene"></i></button>
     <div id="view-new">
       <header class="hero">
-        <p class="brand">✈️ WanderLens</p>
+        <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
         <h1 id="step-title"></h1>
         <p id="step-sub"></p>
         <ol class="progress" aria-hidden="true"><li></li><li></li><li></li></ol>
@@ -25,20 +27,19 @@
 
       <section id="step-1" class="step-panel">
         <label class="drop">
-          <span class="drop-icon">📸</span>
+          <i data-icon="photo"></i>
           <strong>Add screenshots</strong>
-          <span>Reels, posts, lists. Read on your phone, never uploaded.</span>
+          <span>Read on your phone, never uploaded.</span>
           <input id="photos" type="file" accept="image/*" multiple hidden>
         </label>
 
-        <div class="card">
-          <h2>Where to?</h2>
-          <div id="city-chips" class="chips"></div>
-          <input id="city" value="New York" autocomplete="off" aria-label="City" placeholder="Or type a city">
-        </div>
+        <div id="city-chips" class="stories"></div>
+        <h2 id="feed-title" class="feed-title"></h2>
+        <div id="feed"></div>
+        <input id="city" value="New York" autocomplete="off" aria-label="City" placeholder="Or type another city">
 
         <details class="card">
-          <summary>✏️ Paste text or type a place</summary>
+          <summary>Paste text or type a place</summary>
           <textarea id="text" rows="4" placeholder="Paste a caption or a list, one place per line"></textarea>
           <button id="read" class="ghost">Pick out the places</button>
           <div class="row">
@@ -62,7 +63,7 @@
 
       <section id="step-3" class="step-panel" hidden>
         <div class="card">
-          <h2>📅 When?</h2>
+          <h2>When?</h2>
           <input id="start" type="date" aria-label="First day">
           <div class="stepper">
             <button id="less" class="ghost" aria-label="One day less">−</button>
@@ -72,12 +73,12 @@
           <input id="days" type="hidden" value="3">
         </div>
         <div class="card">
-          <h2>⚡ How busy?</h2>
+          <h2>How busy?</h2>
           <div id="pace-tiles" class="tiles"></div>
           <input id="pace" type="hidden" value="balanced">
         </div>
         <details class="card">
-          <summary>🏨 Add your hotel (optional)</summary>
+          <summary>Add your hotel (optional)</summary>
           <input id="hotel" placeholder="Name or street address" aria-label="Hotel">
           <button id="hotel-find" class="ghost">Set hotel</button>
           <div id="hotel-result"></div>
@@ -88,29 +89,28 @@
         <button id="back" class="ghost" aria-label="Back" hidden>←</button>
         <button id="find"></button>
         <button id="next" hidden>Looks good →</button>
-        <button id="make" hidden>✨ Make my plan</button>
+        <button id="make" hidden>Make my plan</button>
       </div>
     </div>
 
     <div id="view-plan" hidden>
       <div id="plan-empty" class="empty">
-        <span>🗺️</span>
         <h2>No plan yet</h2>
         <p class="hint">Add a few places and your days show up here.</p>
         <button id="start-new">Plan a trip</button>
       </div>
       <div id="plan-body" hidden>
         <header class="hero">
-          <p class="brand">✈️ WanderLens</p>
+          <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
           <h1 id="plan-title"></h1>
           <p id="plan-sub"></p>
           <div class="quick">
             <button id="save"></button>
-            <button id="share">📤 Share</button>
-            <button id="calendar">🗓️ Calendar</button>
+            <button id="share">Share</button>
+            <button id="calendar">Calendar</button>
           </div>
         </header>
-        <p id="shared-note" class="card" hidden>👋 A friend shared this trip with you.</p>
+        <p id="shared-note" class="card" hidden>A friend shared this trip with you.</p>
         <div id="day-chips" class="chips sticky"></div>
         <div id="map"></div>
         <button id="edit" class="text-button right"></button>
@@ -121,28 +121,27 @@
 
     <div id="view-help" hidden>
       <header class="hero">
-        <p class="brand">✈️ WanderLens</p>
+        <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
         <h1>Help me now</h1>
         <p>What do you need?</p>
       </header>
       <div id="emergency"></div>
       <div class="card">
-        <h2>📍 Near me</h2>
+        <h2>Near me</h2>
         <div id="nearby" class="tiles four"></div>
         <p class="hint">Your location is sent to the OpenStreetMap search service, not to WanderLens.</p>
       </div>
-      <div id="nearby-results"></div>
       <div class="card">
-        <h2>🏨 Get back</h2>
+        <h2>Get back</h2>
         <div id="home-result"></div>
       </div>
-      <h2>🗽 Know before you go: <span id="guide-city"></span></h2>
+      <h2>Know before you go: <span id="guide-city"></span></h2>
       <div id="guide"></div>
     </div>
 
     <div id="view-trips" hidden>
       <header class="hero">
-        <p class="brand">✈️ WanderLens</p>
+        <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
         <h1>My trips</h1>
         <p>Saved on this phone. Share one to open it elsewhere.</p>
       </header>
@@ -152,21 +151,24 @@
 
   <div id="status" role="status" aria-live="polite"></div>
   <footer>
+    <p id="theme-credit"></p>
     Places and map data ©
     <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
   </footer>
   <nav>
-    <button data-view="new"><span>✨</span>Create</button>
-    <button data-view="plan"><span>🗺️</span>Plan</button>
-    <button data-view="help" id="help-tab"><span>🆘</span>Help</button>
-    <button data-view="trips" id="trips-tab"><span>🧳</span>Trips</button>
+    <button data-view="new"><i data-icon="create"></i>Create</button>
+    <button data-view="plan"><i data-icon="map"></i>Plan</button>
+    <button data-view="help" id="help-tab"><i data-icon="help"></i>Help</button>
+    <button data-view="trips" id="trips-tab"><i data-icon="trips"></i>Trips</button>
   </nav>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/icons.js"></script>
   <script src="/static/core.js"></script>
   <script src="/static/fx.js"></script>
   <script src="/static/photos.js"></script>
   <script src="/static/import.js"></script>
   <script src="/static/help.js"></script>
+  <script src="/static/home.js"></script>
   <script src="/static/plan.js"></script>
 </body>
 </html>
