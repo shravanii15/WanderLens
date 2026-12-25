@@ -17,8 +17,9 @@ const KINDS = [
   [/theatre|cinema/, "🎭", "#ffe0f0"], [/shop|mall|market|department/, "🛍️", "#fff0c2"], [/hotel|hostel/, "🏨", "#e0f2f1"],
   [/beach/, "🏖️", "#fdf1c7"], [/church|temple|worship|cathedral/, "⛪", "#ece8f5"], [/view|tower|attraction|monument|memorial/, "📸", "#fde2e4"],
 ];
+const kindOf = (category) => KINDS.find(([pattern]) => pattern.test(category))?.slice(1) ?? ["📍", "#ece8f5"];
 function tile(category) {
-  const [, icon, tint] = KINDS.find(([pattern]) => pattern.test(category)) ?? [null, "📍", "#ece8f5"];
+  const [icon, tint] = kindOf(category);
   const node = el("span", { className: "tile", textContent: icon, ariaHidden: "true" });
   node.style.setProperty("--tint", tint);
   return node;

@@ -43,7 +43,8 @@ with sync_playwright() as p:
     page.wait_for_selector("#next", timeout=60_000)
     for box in page.query_selector_all(".match"):
         print("match:", box.inner_text().replace("\n", " | "))
-    page.wait_for_timeout(600)
+    page.wait_for_timeout(5000)
+    print("photos on check screen:", page.locator("#matches .cover.loaded").count())
     page.screenshot(path=OUT / "step2.png")
     page.click("#next")
     page.fill("#start", "2027-01-04")
@@ -59,6 +60,8 @@ with sync_playwright() as p:
     print(page.inner_text("#plan"))
     overflow = "document.documentElement.scrollWidth - window.innerWidth"
     print("horizontal overflow px:", page.evaluate(overflow))
+    print("directions:", page.get_attribute("a.go >> nth=0", "href"))
+    page.wait_for_timeout(2500)
     page.screenshot(path=OUT / "plan.png")
     page.screenshot(path=OUT / "full.png", full_page=True)
 

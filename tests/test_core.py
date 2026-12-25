@@ -171,3 +171,10 @@ def test_upstream_failure_is_reported():
 def test_shell_is_served(client):
     for path in ("/", "/sw.js", "/static/plan.js", "/static/manifest.webmanifest", "/api/health"):
         assert client.get(path).status_code == 200
+
+
+def test_only_a_valid_wikidata_id_is_kept_for_photos():
+    item = {"osm_type": "way", "osm_id": 1, "display_name": "A, B", "lat": "1", "lon": "2"}
+    good = parse_place({**item, "extratags": {"wikidata": "Q160236"}})
+    bad = parse_place({**item, "extratags": {"wikidata": "javascript:alert(1)"}})
+    assert (good.wikidata, bad.wikidata) == ("Q160236", None)

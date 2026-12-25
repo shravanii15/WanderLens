@@ -59,15 +59,18 @@ function stopCard(stop, d, n) {
   });
   const swap = (a, b) => move((days) => { [days[d][a], days[d][b]] = [days[d][b], days[d][a]]; });
   const verified = !/not verified/i.test(stop.hours_note);
-  const card = el("div", { className: "stop" },
-    el("div", { className: "place-row" }, tile(stop.place.category),
-      el("div", {}, el("span", { className: "time", textContent: `${stop.arrive} – ${stop.leave}` }),
-        el("strong", { textContent: stop.place.name }))),
+  const photo = cover(stop.place);
+  photo.append(el("figcaption", {}, el("span", { className: "time", textContent: `${stop.arrive} – ${stop.leave}` }),
+    el("strong", { textContent: stop.place.name })));
+  const body = el("div", { className: "stop-body" },
     el("span", { className: verified ? "badge ok" : "badge", textContent: stop.hours_note }));
-  card.style.setProperty("--day", DAY_COLORS[d]);
-  if (stop.warning) card.append(" ", el("span", { className: "badge warn", textContent: `⚠ ${stop.warning}` }));
-  card.append(el("small", { className: "links" }, link(stop.place.source_url, "source"),
+  if (stop.warning) body.append(" ", el("span", { className: "badge warn", textContent: `⚠ ${stop.warning}` }));
+  const go = link(directionsTo(stop), "🚇 Take me there");
+  go.className = "go";
+  body.append(go, el("small", { className: "links" }, link(stop.place.source_url, "source"),
     ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
+  const card = el("div", { className: "stop" }, photo, body);
+  card.style.setProperty("--day", DAY_COLORS[d]);
   if (editing && !state.shared) {
     const up = el("button", { className: "ghost", textContent: "↑", ariaLabel: `Move ${stop.place.name} earlier`, disabled: n === 0 });
     up.onclick = swap(n, n - 1);
@@ -78,9 +81,15 @@ function stopCard(stop, d, n) {
     day.onchange = move((days) => { days[Number(day.value)].push(...days[d].splice(n, 1)); });
     const remove = el("button", { className: "ghost", textContent: "✕", ariaLabel: `Remove ${stop.place.name}` });
     remove.onclick = move((days) => { days[d].splice(n, 1); });
-    card.append(el("div", { className: "tools" }, up, down, day, remove));
+    body.append(el("div", { className: "tools" }, up, down, day, remove));
   }
   return card;
+}
+
+// No origin: the maps app starts from wherever the person is standing.
+function directionsTo(stop) {
+  const params = new URLSearchParams({ api: "1", destination: `${stop.place.lat},${stop.place.lon}`, travelmode: "transit" });
+  return `https://www.google.com/maps/dir/?${params}`;
 }
 
 function mapsLink(stops) {

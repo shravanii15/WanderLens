@@ -69,7 +69,7 @@ class TripStore:
         with self._session() as conn:
             rows = conn.execute(
                 "SELECT data FROM places WHERE place_id = ANY(%s) "
-                "AND fetched_at > now() - interval '14 days'",
+                "AND fetched_at > now() - interval '14 days' AND data ? 'wikidata'",
                 (ids,),
             ).fetchall()
         return [Place(**row["data"]) for row in rows]

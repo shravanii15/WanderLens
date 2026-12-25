@@ -101,12 +101,11 @@ const shortAddress = (place) => place.address.split(",").slice(1, 4).join(",").t
 
 function renderMatches() {
   $("matches").replaceChildren(...state.matches.map((match) => {
-    const box = el("div", { className: "card match" });
+    const box = el("div", { className: "match" });
     if (!match.options.length) {
       box.classList.add("unsure");
-      box.append(el("div", { className: "place-row" }, tile(""),
-        el("div", {}, el("strong", { textContent: match.query }),
-          el("small", { textContent: "Not found. Go back and check the spelling." }))));
+      box.append(cover(), el("strong", { textContent: match.query }),
+        el("small", { textContent: "Not found. Go back and check the spelling." }));
       return box;
     }
     const select = el("select", { ariaLabel: `Match for ${match.query}`, hidden: !!match.chosen },
@@ -118,12 +117,11 @@ function renderMatches() {
       match.chosen = select.value;
       box.classList.toggle("unsure", !match.chosen);
       const place = match.options.find((p) => p.place_id === match.chosen);
-      const change = el("button", { className: "text-button right", textContent: "Change" });
+      const change = el("button", { className: "text-button", textContent: "Change" });
       change.onclick = () => { select.hidden = !select.hidden; };
-      head.replaceChildren(el("div", { className: "place-row" }, tile(place?.category ?? ""),
-        el("div", {}, el("strong", { textContent: place?.name ?? match.query }),
-          el("small", {}, ...(place ? [`${shortAddress(place)} · `, link(place.source_url, "source")]
-            : ["Which one did you mean?"]))), change));
+      head.replaceChildren(cover(place), el("strong", { textContent: place?.name ?? match.query }),
+        el("small", {}, ...(place ? [`${shortAddress(place)} · `, link(place.source_url, "source")]
+          : ["Which one did you mean?"])), change);
     };
     select.onchange = () => { update(); persist(); };
     update();

@@ -31,6 +31,7 @@ class Place(BaseModel):
     website: str | None = None
     source_url: str
     other_names: list[str] = []
+    wikidata: str | None = None
     confidence: float = 0.0
 
 
@@ -55,12 +56,14 @@ def parse_place(item: dict) -> Place | None:
     extra = item.get("extratags") or {}
     website = extra.get("website") or extra.get("contact:website")
     names = item.get("namedetails") or {}
+    wikidata = extra.get("wikidata", "")
     keys = ("name", "name:en", "alt_name", "official_name", "short_name", "old_name")
     other_names = [n.strip() for k in keys for n in names.get(k, "").split(";") if n.strip()]
     return Place(
         place_id=f"{kind[0].upper()}{number}",
         name=names.get("name:en") or item.get("name") or address.split(",")[0],
         other_names=list(dict.fromkeys(other_names)),
+        wikidata=wikidata if re.fullmatch(r"Q\d+", wikidata) else None,
         address=address,
         lat=float(item["lat"]),
         lon=float(item["lon"]),
