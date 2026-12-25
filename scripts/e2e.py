@@ -100,5 +100,21 @@ with sync_playwright() as p:
         "| edit buttons:",
         friend.locator(".tools").count(),
     )
+    helper = browser.new_context(
+        **p.devices["iPhone 13"],
+        geolocation={"latitude": 40.758, "longitude": -73.9855},
+        permissions=["geolocation"],
+    ).new_page()
+    helper.on("pageerror", lambda e: errors.append(str(e)))
+    helper.goto(BASE)
+    helper.click("#help-tab")
+    helper.wait_for_selector("#guide details")
+    print("emergency:", helper.inner_text("a.sos"))
+    helper.click("#nearby button >> text=Pharmacy")
+    helper.wait_for_selector("#nearby-results a.go", timeout=60_000)
+    print("nearby:", helper.inner_text("#nearby-results").replace("\n", " | ")[:300])
+    helper.click("#guide summary >> nth=0")
+    helper.wait_for_timeout(600)
+    helper.screenshot(path=OUT / "help.png", full_page=True)
     print("page errors:", errors)
     browser.close()

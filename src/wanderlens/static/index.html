@@ -119,6 +119,27 @@
       </div>
     </div>
 
+    <div id="view-help" hidden>
+      <header class="hero">
+        <p class="brand">✈️ WanderLens</p>
+        <h1>Help me now</h1>
+        <p>What do you need?</p>
+      </header>
+      <div id="emergency"></div>
+      <div class="card">
+        <h2>📍 Near me</h2>
+        <div id="nearby" class="tiles four"></div>
+        <p class="hint">Your location is sent to the OpenStreetMap search service, not to WanderLens.</p>
+      </div>
+      <div id="nearby-results"></div>
+      <div class="card">
+        <h2>🏨 Get back</h2>
+        <div id="home-result"></div>
+      </div>
+      <h2>🗽 Know before you go: <span id="guide-city"></span></h2>
+      <div id="guide"></div>
+    </div>
+
     <div id="view-trips" hidden>
       <header class="hero">
         <p class="brand">✈️ WanderLens</p>
@@ -137,6 +158,7 @@
   <nav>
     <button data-view="new"><span>✨</span>Create</button>
     <button data-view="plan"><span>🗺️</span>Plan</button>
+    <button data-view="help" id="help-tab"><span>🆘</span>Help</button>
     <button data-view="trips" id="trips-tab"><span>🧳</span>Trips</button>
   </nav>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -144,6 +166,7 @@
   <script src="/static/fx.js"></script>
   <script src="/static/photos.js"></script>
   <script src="/static/import.js"></script>
+  <script src="/static/help.js"></script>
   <script src="/static/plan.js"></script>
 </body>
 </html>

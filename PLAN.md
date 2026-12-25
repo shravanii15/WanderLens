@@ -29,6 +29,8 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
 7. **Offline pack:** save plan and opening hours offline first. Offline maps need a source that permits it.
 8. **First use:** let people build a plan without signing up. Sign in only to save or sync.
 9. **Release order:** put a small version in front of real users early (screenshot or pasted text to places to map), then add import routes and the optimiser.
+10. **Help me now and city cards** (an addition to the scope): emergency numbers, nearest essentials from OpenStreetMap (Overpass, queried from the phone), directions to the hotel, and a New York card written by hand from official pages with a source on every line.
+11. **Photos:** Wikimedia Commons, only for the item OpenStreetMap links to the place, with author and licence shown.
 
 ## 3. Stack
 
