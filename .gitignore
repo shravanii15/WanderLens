@@ -6,3 +6,6 @@ __pycache__/
 .env
 *.egg-info/
 *.pdf
+.env*
+!.env.example
+.neon

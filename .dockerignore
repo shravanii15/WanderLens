@@ -3,3 +3,5 @@
 private
 .git
 *.pdf
+.env*
+.neon
