@@ -21,6 +21,7 @@ from wanderlens.places import Place, PlaceService
 from wanderlens.planner import Plan, build_plan, schedule
 from wanderlens.roads import RoadService
 from wanderlens.season import SeasonDay, WeatherService
+from wanderlens.transit import Journey, TransitService, Unavailable
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger(__name__)
@@ -63,6 +64,10 @@ class SeasonIn(BaseModel):
     at: tuple[Latitude, Longitude]
     start_date: dt.date
     days: int = Field(ge=1, le=7)
+
+
+class TransitOut(BaseModel):
+    journey: Journey | None
 
 
 class PlanIn(BaseModel):
@@ -121,12 +126,14 @@ def create_app(
     store: TripStore | None = None,
     roads: RoadService | None = None,
     weather: WeatherService | None = None,
+    transit: TransitService | None = None,
 ) -> FastAPI:
     app = FastAPI(title="WanderLens")
     store = store or open_store()
     service = places or PlaceService(store=store)
     road_service = roads or RoadService()
     weather_service = weather or WeatherService()
+    transit_service = transit or TransitService()
 
     def db() -> TripStore:
         if not store:
@@ -165,7 +172,7 @@ def create_app(
             # searches and routes reach shared free services, so they get a tighter limit
             bucket, limit = (
                 ("search", 60)
-                if path in ("/api/places/search", "/api/route", "/api/season")
+                if path in ("/api/places/search", "/api/route", "/api/season", "/api/transit")
                 else ("api", 180)
             )
             if not limiter.allow(f"{bucket}:{client}", limit):
@@ -232,6 +239,14 @@ def create_app(
             checked=fares.CHECKED,
             options=found,
         )
+
+    @app.post("/api/transit", response_model=TransitOut)
+    async def directions(body: RouteIn):
+        try:
+            found = await transit_service.journey(body.start, body.end, body.when)
+        except Unavailable as error:
+            raise HTTPException(502, str(error)) from error
+        return TransitOut(journey=found)
 
     @app.get("/api/config")
     async def config():

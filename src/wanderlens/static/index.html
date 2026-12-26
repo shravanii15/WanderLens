@@ -133,6 +133,15 @@
         <p>What do you need?</p>
       </header>
       <div class="card">
+        <h2>✈️ Just landed?</h2>
+        <p class="hint">Airport to your hotel, step by step. New York airports for now.</p>
+        <select id="airport" aria-label="Airport"><option>JFK</option><option>LGA</option><option>EWR</option></select>
+        <input id="landing" type="datetime-local" aria-label="Landing time">
+        <select id="flight" aria-label="Type of flight"><option value="75">International flight</option><option value="30">Domestic flight</option></select>
+        <button id="arrive">Plan my arrival</button>
+        <div id="arrive-hotel"></div>
+      </div>
+      <div class="card">
         <h2>Get me there</h2>
         <input id="where" placeholder="Where to? A place or address" aria-label="Where to">
         <button id="where-find">Show ways and prices</button>
@@ -186,6 +195,7 @@
   <script src="/static/show.js"></script>
   <script src="/static/ticket.js"></script>
   <script src="/static/itinerary.js"></script>
+  <script src="/static/arrive.js"></script>
   <script src="/static/plan.js"></script>
 </body>
 </html>

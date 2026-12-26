@@ -107,6 +107,7 @@ async function renderHelp() {
   const city = $("city").value.trim();
   const key = city.toLowerCase();
   renderHotelHelp();
+  prepareArrival();
   $("guide-city").textContent = city || "your city";
 
   const numbers = await readJson("/static/guides/emergency.json");

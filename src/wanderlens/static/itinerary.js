@@ -81,7 +81,7 @@ function writeDay(day, d) {
       }
       step = travelStep(here, stop.place, leave, weekday, newYork);
       rides += step.walk ? 0 : 1;
-      lines.push({ time: hhmm(leave), title: n === 0 ? `Leave ${here.name}` : `Go to ${stop.place.name}`, kind: "move", icon: step.icon, chips: step.chips, text: step.text, url: step.url, link: "Directions" });
+      lines.push({ time: hhmm(leave), title: n === 0 ? `Leave ${here.name}` : `Go to ${stop.place.name}`, kind: "move", from: here, to: stop.place, walk: step.walk, icon: step.icon, chips: step.chips, text: step.text, url: step.url, link: "Directions" });
       free = leave + step.total;
     }
     const start = Math.max(arrive, free ?? arrive);
@@ -100,7 +100,7 @@ function writeDay(day, d) {
     const leave = free >= 1080 ? free + 60 : free;
     const step = travelStep(here, hotel, leave, weekday, newYork);
     rides += step.walk ? 0 : 1;
-    lines.push({ kind: "move", icon: "🏨", chips: step.chips, time: hhmm(leave), title: `Head back to ${hotel.name}`, text: `${step.text} Back by about ${hhmm(leave + step.total)}.`, url: step.url, link: "Directions" });
+    lines.push({ kind: "move", icon: "🏨", from: here, to: hotel, walk: step.walk, chips: step.chips, time: hhmm(leave), title: `Head back to ${hotel.name}`, text: `${step.text} Back by about ${hhmm(leave + step.total)}.`, url: step.url, link: "Directions" });
   }
   return {
     title: `Day ${d + 1}: ${dayName(day.date)}`, weather, heads, lines, about, number: d + 1, date: day.date,
@@ -116,15 +116,16 @@ function itineraryText(days) {
 
 const sky = (about) => !about || about.high == null ? "🗓️" : (about.rain_chance ?? 0) >= 50 ? "🌧️" : about.high <= 8 ? "❄️" : about.high >= 28 ? "☀️" : "⛅";
 
-function lineView(line) {
+function lineView(line, date) {
   const chips = el("div", { className: "chips-row" }, ...(line.chips ?? []).map((chip) => el("span", { textContent: chip })));
   const action = link(line.url, line.link);
   action.className = "act";
   if (line.kind === "move") {
-    return el("div", { className: "tl tl-move" }, el("i", { textContent: line.icon }),
-      el("div", {}, el("small", {}, el("time", { textContent: line.time }), ` ${line.title}`), chips, action));
+    return el("div", { className: `tl tl-move${line.now ? " now" : ""}` }, el("i", { textContent: line.icon }),
+      el("div", {}, el("small", {}, el("time", { textContent: line.time }), ` ${line.title}`), chips,
+        ...(line.walk ? [action] : [stepsButton(line.from, line.to, `${date}T${line.time}`), action])));
   }
-  return el("div", { className: `tl tl-${line.kind}` }, el("i", { textContent: line.icon }),
+  return el("div", { className: `tl tl-${line.kind}${line.now ? " now" : ""}` }, el("i", { textContent: line.icon }),
     el("div", { className: "tl-card" }, ...(line.place ? [cover(line.place)] : []),
       el("div", { className: "tl-body" }, el("time", { textContent: line.time }), el("strong", { textContent: line.title }),
         ...(line.kind === "stop" ? [chips, el("small", { textContent: streetAddress(line.place) })] : [el("small", { textContent: line.text })]), action)));
@@ -136,10 +137,22 @@ function dayView(day) {
     el("div", {}, el("small", { textContent: `DAY ${day.number}` }), el("h3", { textContent: dayName(day.date) }),
       el("small", { textContent: about?.high == null ? "Weather not available" : `${about.kind === "forecast" ? "Forecast" : "Usual"} · ${clothing(about)}` })),
     el("div", { className: "temp" }, el("span", { textContent: sky(about) }), el("strong", { textContent: about?.high == null ? "" : degrees(about.high) })));
-  return el("section", { className: "written" }, head,
+  const moves = day.lines.filter((line) => line.kind === "move");
+  const summary = moves.length && state.hotel
+    ? [el("p", { className: "glance", textContent: `Out ${moves[0].time} · last leg ${moves.at(-1).time} · ${plural(day.lines.filter((l) => l.kind === "stop").length, "stop")}` })] : [];
+  markNow(day);
+  return el("section", { className: "written" }, head, ...summary,
     ...day.heads.map((text) => el("p", { className: "heads", textContent: `⚠️ ${text}` })),
-    ...(day.lines.length ? day.lines.map(lineView) : [el("p", { className: "hint", textContent: "🛋️ Nothing planned. A free day." })]),
+    ...(day.lines.length ? day.lines.map((line) => lineView(line, day.date)) : [el("p", { className: "hint", textContent: "🛋️ Nothing planned. A free day." })]),
     ...(day.fares ? [el("p", { className: "total", textContent: `💳 ${day.fares}` })] : []));
+}
+
+// On a travel day, the line you are on right now is highlighted.
+function markNow(day) {
+  const [date, time] = localNow().split("T");
+  if (date !== day.date) return;
+  const current = day.lines.filter((line) => line.time <= time).at(-1);
+  if (current) current.now = true;
 }
 
 function showItinerary() {
@@ -152,10 +165,19 @@ function showItinerary() {
     await navigator.clipboard.writeText(text);
     status("Copied.");
   };
+  const shown = el("div");
+  const tabs = el("div", { className: "chips day-tabs" }, ...days.map((day, i) => el("button", { textContent: `Day ${i + 1}` })));
+  const open = (i) => {
+    [...tabs.children].forEach((tab, n) => tab.classList.toggle("on", n === i));
+    shown.replaceChildren(dayView(days[i]));
+  };
+  [...tabs.children].forEach((tab, i) => { tab.onclick = () => open(i); });
+  const today = days.findIndex((day) => day.date === localNow().split("T")[0]);
+  open(today >= 0 ? today : focusDay ?? 0);
   box.replaceChildren(
     el("p", { className: "hint", textContent: state.hotel
       ? "Times are estimates. There is no live traffic, so check directions before you leave."
       : "Add your hotel to start and end each day there. Times are estimates, with no live traffic." }),
-    ...days.map(dayView),
+    tabs, shown,
     share);
 }

@@ -52,6 +52,10 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
 17. **Written itinerary** (25 Dec 2026): each day in words, hotel to hotel, with leave times,
     meals, weather and clothing. The hotel is now picked from a list and whole areas are refused.
 
+18. **Open source and real directions** (approved 25 Dec 2026): licence changed to AGPL-3.0 so
+    the app may use Transitous (open-source, non-commercial apps only; under 720 route requests
+    a day, identified User-Agent, credit shown). Arrival plan from JFK, LGA or EWR to the hotel.
+
 ## 3. Stack
 
 | Layer | Choice |

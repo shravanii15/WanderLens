@@ -36,6 +36,7 @@ async function getThere(place) {
       ...(option.minutes ? [el("small", { textContent: `About ${option.minutes} min${option.mode === "taxi" ? " without traffic" : ""}` })] : []),
       ...option.notes.map((note) => el("small", { textContent: note })),
       ...(option.source ? [el("small", {}, link(option.source, "official fare"))] : []),
+      ...(option.mode === "transit" ? [stepsButton({ lat: start[0], lon: start[1] }, place, localNow())] : []),
       button(`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: start.join(","), destination, travelmode: MAPS_MODE[option.mode] })}`,
         `${WAY_NAMES[option.mode]} route in Google Maps`)));
     const distance = `${from} · ${route.km} km ${route.from_roads ? "by road" : "(rough estimate)"}`;
