@@ -24,7 +24,7 @@ GUIDE = {
     "welcome": "Welcome to Wander Lens. Let's look around.",
     "home": "Home saved. I'll get you back any time.",
     "walk": "Let's go. I'll tell you when to turn.",
-    "pick": "Ooh, how about this one?",
+    "pick": "How about this one?",
 }
 
 

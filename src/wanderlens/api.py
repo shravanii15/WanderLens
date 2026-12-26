@@ -19,7 +19,7 @@ from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only
 from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
-from wanderlens.planner import Plan, build_plan, schedule
+from wanderlens.planner import OpenNow, Plan, build_plan, open_now, schedule
 from wanderlens.roads import RoadService
 from wanderlens.season import SeasonDay, WeatherService
 from wanderlens.transit import Journey, TransitService, Unavailable, Walk
@@ -75,6 +75,12 @@ class SeasonIn(BaseModel):
 
 class TransitOut(BaseModel):
     journey: Journey | None
+
+
+class OpenIn(BaseModel):
+    # OpenStreetMap opening_hours strings, judged by the traveller's own clock
+    hours: list[Annotated[str, Field(max_length=250)]] = Field(max_length=10)
+    at: dt.datetime
 
 
 class WalkIn(BaseModel):
@@ -293,6 +299,10 @@ def create_app(
         except Unavailable as error:
             raise HTTPException(502, str(error)) from error
         return WalkOut(walk=found)
+
+    @app.post("/api/open", response_model=list[OpenNow])
+    def opened(body: OpenIn):
+        return [open_now(hours, body.at) for hours in body.hours]
 
     @app.get("/api/config")
     async def config():

@@ -46,7 +46,48 @@ function setSpot(key, label) {
   results.replaceChildren(input, find, choices, el("p", { className: "hint", textContent: "Saved on this phone, not in an account." }));
 }
 
-// One place at random from what is mapped within a short walk. A pick, not a rating.
+const plainWords = (text = "") => text.split(/[;,]/).map((w) => w.trim().replace(/_/g, " ")).filter(Boolean).slice(0, 3).join(", ");
+const KINDS = { fast_food: "Fast food", place_of_worship: "Place of worship" };
+
+// What the map's volunteers have noted about a place. Nothing here is a rating.
+function factsAbout(tags) {
+  const kind = tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.historic ?? "";
+  const is = [plainWords(tags.cuisine), KINDS[kind] ?? plainWords(kind)].filter(Boolean).join(" · ");
+  const yes = (value) => value === "yes" || value === "only";
+  return { is: is.charAt(0).toUpperCase() + is.slice(1), extras: [
+    yes(tags["diet:vegan"]) && "🌱 Vegan options", !yes(tags["diet:vegan"]) && yes(tags["diet:vegetarian"]) && "🥗 Vegetarian options",
+    yes(tags["diet:halal"]) && "Halal", yes(tags.outdoor_seating) && "🪑 Outdoor seats", yes(tags.takeaway) && "🥡 Takeaway",
+    yes(tags.wheelchair) && "♿ Step-free", tags.fee === "no" && "Free entry", tags.brand && "🔗 Chain"].filter(Boolean) };
+}
+
+function pickCard(spot, kind, at) {
+  const facts = factsAbout(spot.tags);
+  const photo = cover(spot, spot.name);
+  photo.querySelector(".cover-icon").textContent = kind === "eat" ? foodIcon(spot.tags) : SIGHT_ICONS[spot.tags.amenity] ?? SIGHT_ICONS[spot.tags.tourism] ?? "🏛️";
+  const site = spot.tags.website ?? spot.tags["contact:website"];
+  const address = [spot.tags["addr:street"], spot.tags["addr:city"]].filter(Boolean).join(" ");
+  const state_ = el("b", { className: "open-now" });
+  const about = el("p", { className: "about" });
+  const links = el("small", { className: "links" });
+  const body = el("div", { className: "pick-body" }, el("strong", { textContent: spot.name }),
+    el("small", { textContent: [facts.is, `${far(metres(at, spot.lat, spot.lon))} away`].filter(Boolean).join(" · ") }), state_, about,
+    el("div", { className: "chips" }, ...facts.extras.map((text) => el("span", { textContent: text }))),
+    links,
+    walkButton(spot));
+  links.append(...(/^https?:\/\//.test(site ?? "") ? [link(site, kind === "eat" ? "Menu and website" : "Website")] : []),
+      link(`https://www.google.com/search?${new URLSearchParams({ q: `${spot.name} ${address} reviews` })}`, "Read reviews"), link(spot.source, "source"));
+  // a couple of sentences about a sight, from Wikipedia
+  if (kind === "see") {
+    story(spot).then((found) => {
+      if (!found) return;
+      about.textContent = found.text.split(/(?<=\.)\s/).slice(0, 2).join(" ");
+      links.prepend(link(found.source, "Wikipedia")); // the credit, outside the trimmed text
+    }).catch(() => {});
+  }
+  return { node: el("article", { className: "pick" }, photo, body), state_ };
+}
+
+// Three places within a short walk, side by side, with what is known about each.
 async function surprise(kind) {
   clip("pick");
   const box = $("today-pick");
@@ -66,20 +107,26 @@ async function surprise(kind) {
       source: `https://www.openstreetmap.org/${item.type}/${item.id}` };
   }).filter((spot) => spot.name);
   if (!spots.length) return note("Nothing mapped within a ten minute walk.");
-  if (spots.every((spot) => shown.has(spot.place_id))) spots.forEach((spot) => shown.delete(spot.place_id));
-  const fresh = spots.filter((spot) => !shown.has(spot.place_id));
-  const spot = fresh[Math.floor(Math.random() * fresh.length)];
-  shown.add(spot.place_id);
+  if (spots.filter((spot) => !shown.has(spot.place_id)).length < 3) spots.forEach((spot) => shown.delete(spot.place_id));
 
-  const photo = cover(spot, spot.name);
-  photo.querySelector(".cover-icon").textContent = kind === "eat" ? foodIcon(spot.tags) : "🏛️";
-  const again = el("button", { className: "ghost", textContent: "🎲 Another one" });
+  // places we can say something about come first, with some luck mixed in
+  const score = (spot) => Object.keys(factsAbout(spot.tags).extras).length + (spot.tags.cuisine ? 2 : 0) + (spot.hours ? 2 : 0) +
+    (spot.tags.website ? 1 : 0) + (spot.wikidata && kind === "see" ? 3 : 0) + Math.random() * 4;
+  const chosen = spots.filter((spot) => !shown.has(spot.place_id)).map((spot) => [score(spot), spot])
+    .sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, spot]) => spot);
+  chosen.forEach((spot) => shown.add(spot.place_id));
+
+  const cards = chosen.map((spot) => pickCard(spot, kind, at));
+  const again = el("button", { className: "ghost", textContent: "🎲 Three more" });
   again.onclick = () => surprise(kind);
-  box.replaceChildren(el("article", { className: "pick" }, photo,
-    el("div", { className: "pick-body" }, el("strong", { textContent: spot.name }),
-      el("small", {}, `${far(metres(at, spot.lat, spot.lon))} away${spot.hours ? ` · ${spot.hours}` : ""} · `, link(spot.source, "source")),
-      walkButton(spot), again)));
+  box.replaceChildren(el("p", { className: "hint", textContent: "Details from OpenStreetMap. Star ratings are not free to show, so tap Read reviews." }),
+    ...cards.map((card) => card.node), again);
   sound("whoosh");
+  const states = await api("POST", "/api/open", { hours: chosen.map((spot) => (spot.hours ?? "").slice(0, 250)), at: localNow() }).catch(() => []);
+  cards.forEach((card, i) => {
+    card.state_.textContent = states[i]?.text || "Opening hours not listed";
+    card.state_.dataset.open = states[i]?.open ?? "";
+  });
 }
 
 // one friendly nudge at each mealtime, not more

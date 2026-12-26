@@ -304,3 +304,23 @@ def schedule(
 
 def _clock(minutes: int) -> str:
     return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
+
+
+class OpenNow(BaseModel):
+    # None when the hours cannot be read: never guessed
+    open: bool | None = None
+    text: str = ""
+
+
+def open_now(hours: str, at: dt.datetime) -> OpenNow:
+    windows = open_windows(hours, at.date()) if hours else None
+    if windows is None:
+        return OpenNow()
+    minute = at.hour * 60 + at.minute
+    for opens, closes in windows:
+        if opens <= minute < closes:
+            until = "late" if closes >= 1440 else _clock(closes)
+            return OpenNow(open=True, text=f"Open until {until}")
+    later = next((opens for opens, _ in windows if opens > minute), None)
+    text = f"Closed, opens {_clock(later)}" if later is not None else "Closed for today"
+    return OpenNow(open=False, text=text)

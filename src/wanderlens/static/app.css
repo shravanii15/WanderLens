@@ -557,3 +557,15 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 @keyframes drain { to { transform: scaleX(0); } }
 @keyframes wiggle { 25% { transform: rotate(-14deg) scale(1.15); } 55% { transform: rotate(10deg); } 80% { transform: rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) { #pop i, #pop::after { animation: none; } }
+.open-now { display: block; font-size: .9rem; }
+.open-now[data-open="true"] { color: #1f7a4d; }
+.open-now[data-open="false"] { color: #b3261e; }
+.about { margin: 4px 0; font-size: .9rem; }
+.about:empty { display: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chips span { padding: 3px 10px; border-radius: 99px; background: rgb(128 120 110 / .14); font-size: .8rem; }
+.chips:empty { display: none; }
+.pick .links { display: flex; flex-wrap: wrap; gap: 14px; }
+.pick + .pick { margin-top: 12px; }
+.about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.about:empty { display: none; }
