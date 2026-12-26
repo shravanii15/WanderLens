@@ -251,6 +251,7 @@ async function walkWith(place) {
     if (walker !== me || !me.map) return;
     // two pins on top of each other help nobody
     const apart = spots.filter((spot, i) => !spots.slice(0, i).some((other) => gap([spot.lat, spot.lon], [other.lat, other.lon]) < 60));
+    me.nearby = apart.slice(0, 7); // announced as you pass them
     me.map.places(apart.slice(0, 7).map((spot) => ({ ...spot, photo: spot.tags.wikidata,
       icon: SIGHT_ICONS[spot.tags.amenity] ?? SIGHT_ICONS[spot.tags.tourism] ?? SIGHT_ICONS[spot.tags.leisure] ?? "🏛️" })), showSpot, "sights");
   };
@@ -363,6 +364,18 @@ async function walkWith(place) {
     togo.textContent = `${far(left)} to go`;
     // the little walker moves along as you do
     if (me.far) box.style.setProperty("--done", Math.max(0, Math.min(1, 1 - left / me.far)));
+    // small moments along the way, each announced once
+    const passing = me.nearby?.find((spot) => !spot.told && gap(me.at, [spot.lat, spot.lon]) < 45);
+    if (passing) {
+      passing.told = true;
+      notify("👀", passing.name, "You are passing it now. Tap to see more.", () => showSpot(passing));
+    } else if (me.far > 300 && left < me.far / 2 && !me.half) {
+      me.half = true;
+      notify("🎉", "Halfway there", `${far(left)} to go`);
+    } else if (me.far > 300 && left < 120 && !me.nearly) {
+      me.nearly = true;
+      notify("📍", "Almost there", `${place.name} is just ahead`);
+    }
     // each turn is spoken once on the way up and once at the corner
     if (turn && toTurn < 20 && !turn.said) {
       turn.said = turn.warned = true;

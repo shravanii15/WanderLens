@@ -28,11 +28,28 @@ function sound(kind) {
   if (kind === "stamp") {
     tone(180, 40, 0, 0.22, 0.7);
     tone(900, 120, 0, 0.06, 0.18, "square");
+  } else if (kind === "ding") {
+    tone(988, 988, 0, 0.14, 0.22);
+    tone(1319, 1319, 0.11, 0.45, 0.2);
   } else if (kind === "fanfare") {
     [523, 659, 784, 1047].forEach((note, i) => tone(note, note, i * 0.12, i === 3 ? 0.6 : 0.18, 0.25, "triangle"));
   } else {
     tone(320, 720, 0, 0.3, 0.12);
   }
+}
+
+// A pop-up with a chime that drops from the top. Tapping it does what it offers.
+let popTimer;
+function notify(mark, title, text, action) {
+  clearTimeout(popTimer);
+  $("pop")?.remove();
+  const node = el("button", { id: "pop" }, el("i", { textContent: mark }), el("span", {}, el("strong", { textContent: title }), el("small", { textContent: text })));
+  node.setAttribute("aria-live", "polite");
+  node.onclick = () => { node.remove(); action?.(); };
+  document.body.append(node);
+  sound("ding");
+  navigator.vibrate?.(60);
+  popTimer = setTimeout(() => node.remove(), 6000);
 }
 
 // Speaks a line and resolves when it is done. A timer covers browsers that never say so.

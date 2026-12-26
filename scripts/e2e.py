@@ -255,6 +255,12 @@ with sync_playwright() as p:
     on_foot.click("#sheet >> text=Find it")
     on_foot.click("#sheet button.result >> nth=0", timeout=60_000)
     print("today:", on_foot.inner_text("#regulars").replace("\n", " | "))
+    on_foot.wait_for_selector("#pop")
+    on_foot.wait_for_timeout(700)
+    on_foot.screenshot(path=OUT / "popup.png")
+    print("pop-up:", on_foot.inner_text("#pop").replace("\n", " | "))
+    on_foot.click("#pop")
+    on_foot.wait_for_selector("#pop", state="detached")
     on_foot.click("#decide >> text=I'm hungry")
     on_foot.wait_for_selector(
         "#today-pick .pick, #today-pick .hint:has-text('not')", timeout=60_000

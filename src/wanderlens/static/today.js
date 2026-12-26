@@ -34,7 +34,11 @@ function setSpot(key, label) {
     if (!found.length) throw new Error("Not found. Try the street address.");
     choices.replaceChildren(...found.map((place) => {
       const pick = el("button", { className: "ghost result" }, el("strong", { textContent: place.name }), el("small", { textContent: place.address }));
-      pick.onclick = () => { $("sheet")?.remove(); keepSpot(key, place); };
+      pick.onclick = () => {
+        $("sheet")?.remove();
+        keepSpot(key, place);
+        notify("✅", `${label} saved`, "One tap on Today now shows the way.");
+      };
       return pick;
     }));
   });
@@ -76,11 +80,23 @@ async function surprise(kind) {
   sound("whoosh");
 }
 
+// one friendly nudge at each mealtime, not more
+function mealNudge(hour) {
+  const meal = hour >= 12 && hour < 14 ? "Lunch" : hour >= 18 && hour < 21 ? "Dinner" : null;
+  const key = `${new Date().toDateString()}|${meal}`;
+  try {
+    if (!meal || localStorage.getItem("wanderlens-nudge") === key) return;
+    localStorage.setItem("wanderlens-nudge", key);
+  } catch { return; }
+  notify("🍜", `${meal} time?`, "Tap and I'll pick somewhere close.", () => surprise("eat"));
+}
+
 function renderToday() {
   const now = new Date();
   const hour = now.getHours();
   $("today-hello").textContent = hour < 5 ? "Up late?" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   $("today-date").textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  mealNudge(hour);
   const saved = mySpots();
   $("regulars").replaceChildren(...REGULARS.map(([key, label]) => {
     const place = saved[key];
