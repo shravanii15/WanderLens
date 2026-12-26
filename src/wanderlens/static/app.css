@@ -306,6 +306,8 @@ select { width: 100%; min-height: 48px; margin-top: 8px; }
 .walk-dot { border-radius: 50%; background: #1a73e8; border: 4px solid #fff; box-shadow: 0 0 0 10px rgb(26 115 232 / .22); }
 .walk-goal { font-size: 30px; line-height: 34px; }
 .walk-go { margin-bottom: 8px; }
+#update { position: fixed; z-index: 1360; top: calc(10px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; max-width: 420px; margin: 0 auto;
+  background: #1d1a17; border-color: #1d1a17; color: #fff; box-shadow: 0 12px 30px rgb(0 0 0 / .3); animation: rise .3s ease both; }
 .arrival { position: absolute; inset: 0; z-index: 1100; display: flex; flex-direction: column; overflow-y: auto; background: #fbf6ee; color: #1d1a17; animation: rise .4s ease both; }
 .arrival .cover { flex: 1 0 44%; background: linear-gradient(150deg, #f2b84b, #c96f55 45%, #54295a); }
 .arrival .cover-icon { font-size: 7rem; color: #fff; }

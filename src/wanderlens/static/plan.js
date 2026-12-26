@@ -329,4 +329,18 @@ $("start-new").onclick = () => show("new");
 for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => show(tab.dataset.view);
 
 start();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+// A home screen app stays open for days, so it looks for a new version each time you come back.
+if ("serviceWorker" in navigator) {
+  const updating = !!navigator.serviceWorker.controller; // false on the very first visit
+  navigator.serviceWorker.register("/sw.js").then((worker) => {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) worker.update().catch(() => {});
+    });
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!updating || $("update")) return;
+    const button = el("button", { id: "update", textContent: "✨ Update ready. Tap to refresh" });
+    button.onclick = () => location.reload();
+    document.body.append(button);
+  });
+}
