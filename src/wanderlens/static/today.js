@@ -189,6 +189,9 @@ function renderToday() {
 }
 
 $("magic").onclick = () => openLens();
+$("movie").onclick = () => chooseMovie();
+$("safety").onclick = () => openSafety();
+$("help-safety").onclick = () => openSafety();
 $("today-next").onclick = () => { spotShift++; sound("whoosh"); todaysSpot(); };
 
 for (const [kind, { title }] of Object.entries(PICKS)) {

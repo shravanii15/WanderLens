@@ -496,3 +496,33 @@ body:has(#view-today:not([hidden])) { background: radial-gradient(120% 60% at 0%
 @keyframes snow { to { background-position: 40px 320px; } }
 @keyframes rain { to { background-position: 0 168px; } }
 @media (prefers-reduced-motion: reduce) { .today-hero::before, .falling { animation: none !important; } }
+/* a quick double tap is a slip, not a request to zoom; pinching still zooms */
+html, body, div, figure, img, span, button, a, label, input, select { touch-action: manipulation; }
+
+/* trip movie and the pretend call */
+.extras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+#view-today .extra { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 16px; border: 0; border-radius: 26px; text-align: left; color: #fff; }
+.movie-tile { background: linear-gradient(140deg, #f08a5d, #c0497a); box-shadow: 0 12px 26px rgb(192 73 122 / .3); }
+.safety-tile { background: linear-gradient(140deg, #2f7d6d, #1f3f5b); box-shadow: 0 12px 26px rgb(31 63 91 / .3); }
+.extra span { font-size: 1.8rem; }
+.extra strong { font-size: 1.1rem; }
+.extra small { color: #fff; opacity: .9; font-weight: 500; }
+canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-height: 62vh; aspect-ratio: 9 / 16; margin: 0 auto 10px; border-radius: 24px; background: #2b1b4d; }
+.call-when { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sos { display: block; margin-top: 10px; text-align: center; }
+#call { position: fixed; inset: 0; z-index: 1600; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(80px + env(safe-area-inset-top)) 24px calc(56px + env(safe-area-inset-bottom)); color: #fff; background: linear-gradient(180deg, #2c2f3a, #101116); }
+.call-who { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.call-who i { display: grid; place-content: center; width: 110px; height: 110px; border-radius: 50%; background: linear-gradient(140deg, #9aa0b4, #5b6074); font-style: normal; font-size: 3rem; }
+.call-who strong { font-size: 2.2rem; font-weight: 500; }
+.call-who small { color: #b9bcc8; font-size: 1.05rem; }
+.call-buttons { display: flex; justify-content: space-around; width: 100%; max-width: 340px; }
+#call button { width: 76px; height: 76px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; color: #fff; font-size: 1.8rem; }
+#call .answer { background: #34c759; animation: pulse 1.2s ease-out infinite; }
+#call .decline { background: #ff3b30; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 rgb(52 199 89 / .7); } to { box-shadow: 0 0 0 26px rgb(52 199 89 / 0); } }
+.shots { list-style: none; margin: 8px 0 12px; padding: 0; }
+.shots li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.shots i { flex: none; display: grid; place-content: center; width: 58px; height: 58px; border-radius: 18px; background: #ffe1cf center / cover; font-style: normal; font-size: 1.5rem; }
+.shots strong { flex: 1; min-width: 0; font-size: .95rem; }
+.shots label { flex: none; padding: 9px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: .8rem; }
+.arrival-body label.add-photo { display: block; margin-top: 10px; padding: 12px; border: 2px dashed #c0533a; border-radius: 99px; text-align: center; font-weight: 700; color: #a8432a; }

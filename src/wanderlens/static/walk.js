@@ -76,6 +76,8 @@ function arrivalCard(place, walked) {
   if (walked) body.append(el("p", { textContent: `🚶 You walked ${walked}` }));
   if (key) body.append(el("p", { textContent: "📘 Stamp added to your day card" }));
 
+  if (key) body.append(photoInput(key, "📸 Add your photo for the trip movie"));
+
   const next = planned?.next;
   if (next) {
     const minutes = next.travel_mode ? ` · about ${next.travel_minutes} min ${next.travel_mode === "walk" ? "on foot" : "by transit"}` : "";

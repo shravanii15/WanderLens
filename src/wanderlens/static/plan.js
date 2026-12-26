@@ -323,6 +323,7 @@ $("share").onclick = (e) => busy(e.target, shareTrip);
 $("calendar").onclick = exportCalendar;
 $("written").onclick = () => showItinerary();
 $("play-day").onclick = () => playDay(focusDay ?? 0);
+$("day-movie").onclick = () => makeMovie(focusDay ?? 0);
 $("replan").onclick = (e) => busy(e.target, replan);
 $("edit").onclick = () => { editing = !editing; renderPlan(); };
 $("start-new").onclick = () => show("new");

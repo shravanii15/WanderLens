@@ -78,6 +78,13 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     have a Wikidata entry; tapping reads the opening of the Wikipedia article aloud, with a link.
     Location and compass only. The picture is not analysed.
 
+25. **Get me out of this** (approved 26 Dec 2026): a pretend incoming call with a scripted voice,
+    a button to send your location link, the hotel and the emergency number. No real call.
+
+26. **Trip Movie** (approved 26 Dec 2026): a day of the plan drawn on a canvas and recorded on the
+    phone with a generated tune. Photo credits stay on screen; stamps only where collected. Your own
+    photos can replace ours, per stop; they are kept in the phone's IndexedDB and never uploaded.
+
 ## 3. Stack
 
 | Layer | Choice |

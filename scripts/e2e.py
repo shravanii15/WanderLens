@@ -249,6 +249,43 @@ with sync_playwright() as p:
     on_foot.click("#walk >> text=Done")
     on_foot.wait_for_selector("#walk", state="detached")
     print("walk: ok")
+    extra = walker.new_page()
+    extra.on("pageerror", lambda e: errors.append(str(e)))
+    extra.goto(BASE)
+    extra.wait_for_timeout(1500)
+    extra.click("#today-tab")
+    extra.click("#safety")
+    extra.click("#sheet >> text=Now")
+    extra.wait_for_selector("#call .answer")
+    extra.screenshot(path=OUT / "call.png")
+    extra.click("#call .answer")
+    extra.wait_for_timeout(1500)
+    print("call:", extra.inner_text("#call").replace("\n", " | "))
+    extra.click("#call .decline")
+    extra.wait_for_selector("#call", state="detached")
+    extra.evaluate(
+        "() => { state.trip = { city: 'New York' }; state.plan = { days: [{ date: '2026-12-28', stops: ["
+        "{ arrive: '10:00', place: { place_id: 'N1', name: 'Central Park', lat: 40.7812, lon: -73.9665, wikidata: 'Q160409', category: 'park' } },"
+        "{ arrive: '13:00', place: { place_id: 'N2', name: 'MoMA', lat: 40.7614, lon: -73.9776, wikidata: 'Q188740', category: 'museum' } }] }] };"
+        "localStorage.setItem('wanderlens-stamps', JSON.stringify(['2026-12-28|N1'])); }"
+    )
+    extra.click("#movie")
+    extra.set_input_files("#sheet .shots li >> nth=1 >> input", str(OUT / "call.png"))
+    extra.wait_for_selector("#sheet .shots >> text=Added")
+    extra.screenshot(path=OUT / "shots.png")
+    extra.click("#sheet >> text=Film my day")
+    extra.wait_for_timeout(5500)
+    extra.screenshot(path=OUT / "movie.png")
+    extra.wait_for_selector(
+        "#sheet video, #sheet p:has-text('cannot'), #sheet p:has-text('can play')", timeout=60_000
+    )
+    print(
+        "movie:",
+        extra.evaluate(
+            "async () => { const v = document.querySelector('#sheet video'); if (!v) return document.querySelector('#sheet p').textContent;"
+            "const b = await (await fetch(v.src)).blob(); return b.type + ' ' + b.size + ' bytes'; }"
+        ),
+    )
     on_foot.click("#today-tab")
     on_foot.click("#regulars button >> text=Home")
     on_foot.fill("#sheet input", "Katz's Delicatessen")
