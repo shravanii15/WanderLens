@@ -91,11 +91,76 @@ function mealNudge(hour) {
   notify("🍜", `${meal} time?`, "Tap and I'll pick somewhere close.", () => surprise("eat"));
 }
 
+// where to ask about the weather before anyone shares a location
+const CENTRES = { "New York": [40.75, -73.98], Mumbai: [19.07, 72.87], Delhi: [28.61, 77.21] };
+const SKY = (day) => (day.wet ? "🌧️" : day.high >= 30 ? "🥵" : day.high <= 5 ? "🥶" : "🌤️");
+let weatherFor = "";
+
+async function todayWeather(city) {
+  const date = new Date().toLocaleDateString("en-CA");
+  if (weatherFor === `${city}|${date}` || !CENTRES[city]) return;
+  weatherFor = `${city}|${date}`;
+  $("today-weather").hidden = true;
+  try {
+    const [day] = await api("POST", "/api/season", { at: CENTRES[city], start_date: date, days: 1 });
+    if (day.high == null) return;
+    const holiday = day.events[0] ? ` · 🎉 ${day.events[0].name}` : "";
+    $("today-weather").textContent = `${SKY(day)} ${Math.round(day.high * 9 / 5 + 32)}°F / ${Math.round(day.high)}°C in ${city}${holiday}`;
+    $("today-weather").hidden = false;
+  } catch {
+    weatherFor = ""; // ask again next time
+  }
+}
+
+// the photo feed loads at start-up, so it may arrive just after the first look
+const cityIdeas = () => ideas.cities[$("city").value] ?? ideas.cities["New York"] ?? [];
+
+const photoCredit = (photo) => {
+  const node = link(photo.source, photo.credit);
+  node.className = "credit";
+  return node;
+};
+
+// a different sight each day, the same one all day
+function todaysSpot() {
+  const places = cityIdeas();
+  const hero = $("today-hero");
+  if (!places.length) return;
+  const now = new Date();
+  const place = places[Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 86400000) % places.length];
+  hero.style.setProperty("--photo", `url("${place.photo.url}")`);
+  hero.querySelector(".credit")?.remove();
+  hero.append(photoCredit(place.photo));
+  $("today-spot").textContent = place.name;
+  $("today-go").onclick = () => busy($("today-go"), async () => {
+    const [found] = await api("POST", "/api/places/search", { query: place.name, city: $("city").value || "New York" });
+    if (!found) throw new Error("Could not find it on the map just now.");
+    getThere(found);
+  });
+}
+
+// the two picture tiles borrow photos the app already credits
+function dressTiles() {
+  const places = cityIdeas();
+  const borrow = { eat: places.find((p) => /Market|Deli/.test(p.name)), see: places.find((p) => /High Line|Marine|Lotus/.test(p.name)) };
+  for (const [kind, place] of Object.entries(borrow)) {
+    const tile = document.querySelector(`.decide.${kind}`);
+    if (!place || !tile) continue;
+    tile.style.setProperty("--photo", `url("${place.photo.url}")`);
+    tile.parentElement.querySelector(".credit")?.remove();
+    tile.parentElement.append(photoCredit(place.photo));
+  }
+}
+
 function renderToday() {
   const now = new Date();
   const hour = now.getHours();
   $("today-hello").textContent = hour < 5 ? "Up late?" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   $("today-date").textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  $("today-hero").dataset.time = hour < 6 || hour >= 20 ? "night" : hour >= 17 ? "dusk" : "day";
+  todaysSpot();
+  dressTiles();
+  todayWeather($("city").value || "New York");
   mealNudge(hour);
   const saved = mySpots();
   $("regulars").replaceChildren(...REGULARS.map(([key, label]) => {
@@ -111,7 +176,7 @@ function renderToday() {
 
 for (const [kind, { title }] of Object.entries(PICKS)) {
   const tile = el("button", { className: `decide ${kind}` }, el("span", { textContent: kind === "eat" ? "🍜" : "🧭" }), el("strong", { textContent: title }),
-    el("small", { textContent: "within a 10 minute walk" }));
+    el("small", { textContent: "10 minutes' walk" }));
   tile.onclick = () => busy(tile, () => surprise(kind));
-  $("decide").append(tile);
+  $("decide").append(el("div", {}, tile));
 }

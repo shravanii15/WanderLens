@@ -1,6 +1,6 @@
 // Network first, so updates arrive at once; the cached copy opens the app offline.
 // Map tiles are deliberately not cached (OpenStreetMap tile policy forbids prefetch).
-const CACHE = "wanderlens-v28";
+const CACHE = "wanderlens-v29";
 const SHELL = ["/", "/static/app.css", "/static/core.js", "/static/icons.js", "/static/fx.js", "/static/photos.js", "/static/help.js", "/static/go.js", "/static/home.js", "/static/ideas.json", "/static/logo.svg", "/static/welcome.jpg", "/static/guides/new-york.json", "/static/guides/emergency.json", "/static/guides/season-new-york.json", "/static/guides/season-india.json", "/static/ticket.js", "/static/show.js", "/static/itinerary.js", "/static/arrive.js", "/static/walk.js", "/static/today.js", "/static/walkmap.js", "/static/fonts/jakarta.ttf", "/static/import.js", "/static/plan.js"];
 
 self.addEventListener("install", (event) => {

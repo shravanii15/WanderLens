@@ -83,6 +83,7 @@ async function loadHome() {
   ideas = await (await fetch("/static/ideas.json")).json();
   renderFeed();
   applyTheme();
+  if (!$("view-today").hidden) renderToday();
 }
 
 for (const button of document.querySelectorAll(".theme-button")) button.onclick = pickTheme;

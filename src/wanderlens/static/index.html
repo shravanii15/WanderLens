@@ -162,12 +162,17 @@
     </div>
 
     <div id="view-today" hidden>
-      <header class="hero">
-        <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
-        <h1 id="today-hello"></h1>
-        <p id="today-date"></p>
-      </header>
-      <h2>Take me to</h2>
+      <div id="today-hero" class="today-hero">
+        <header>
+          <p id="today-date"></p>
+          <h1 id="today-hello"></h1>
+          <p id="today-weather" class="weather" hidden></p>
+        </header>
+        <footer>
+          <div><small>Today's spot</small><strong id="today-spot"></strong></div>
+          <button id="today-go">Take me there</button>
+        </footer>
+      </div>
       <div id="regulars" class="regulars"></div>
       <h2>Can't decide?</h2>
       <div id="decide" class="decides"></div>

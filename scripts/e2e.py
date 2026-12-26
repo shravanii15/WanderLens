@@ -268,5 +268,11 @@ with sync_playwright() as p:
     on_foot.wait_for_timeout(2000)
     print("pick:", on_foot.inner_text("#today-pick").replace("\n", " | ")[:200])
     on_foot.screenshot(path=OUT / "today.png")
+    on_foot.evaluate(
+        "() => { window.scrollTo(0, 0); document.querySelector('#today-pick').replaceChildren(); }"
+    )
+    on_foot.wait_for_timeout(2000)
+    on_foot.screenshot(path=OUT / "today-top.png")
+    print("hero:", on_foot.inner_text("#today-hero").replace("\n", " | "))
     print("page errors:", errors)
     browser.close()
