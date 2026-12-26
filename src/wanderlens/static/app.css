@@ -526,3 +526,5 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 .shots strong { flex: 1; min-width: 0; font-size: .95rem; }
 .shots label { flex: none; padding: 9px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: .8rem; }
 .arrival-body label.add-photo { display: block; margin-top: 10px; padding: 12px; border: 2px dashed #c0533a; border-radius: 99px; text-align: center; font-weight: 700; color: #a8432a; }
+.voice-record { margin: 10px 0 14px; }
+.voice-record small { display: block; color: var(--muted); }

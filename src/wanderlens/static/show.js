@@ -31,6 +31,11 @@ function sound(kind) {
   } else if (kind === "ding") {
     tone(988, 988, 0, 0.14, 0.22);
     tone(1319, 1319, 0.11, 0.45, 0.2);
+  } else if (kind === "ring") {
+    // the warble of a phone: two notes swapping quickly, two bursts
+    for (const burst of [0, 0.6]) {
+      for (let i = 0; i < 10; i++) tone(i % 2 ? 1400 : 1100, i % 2 ? 1400 : 1100, burst + i * 0.04, 0.045, 0.2, "square");
+    }
   } else if (kind === "fanfare") {
     [523, 659, 784, 1047].forEach((note, i) => tone(note, note, i * 0.12, i === 3 ? 0.6 : 0.18, 0.25, "triangle"));
   } else {
