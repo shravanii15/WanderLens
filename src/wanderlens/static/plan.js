@@ -39,6 +39,8 @@ async function makePlan() {
   };
   setTrip({ trip, plan, hotel: state.hotel }, { dirty: true });
   show("plan");
+  // kept at once, so nothing is lost by forgetting to press Save
+  if (saving) await saveTrip().catch((error) => status(`Not saved yet: ${error.message}`));
 }
 
 // Every manual change asks the server to re-time the days in the new order.
@@ -314,7 +316,9 @@ async function start() {
       status(error.message);
     }
   }
-  show(state.plan ? "plan" : "new");
+  // open on your day, not on a form: the plan while that trip is running, Today otherwise
+  const today = new Date().toLocaleDateString("en-CA");
+  show(state.plan?.days.some((day) => day.date === today) ? "plan" : "today");
 }
 
 $("make").onclick = (e) => busy(e.target, makePlan);

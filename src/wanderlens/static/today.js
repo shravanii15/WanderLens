@@ -47,6 +47,7 @@ function setSpot(key, label) {
 
 // One place at random from what is mapped within a short walk. A pick, not a rating.
 async function surprise(kind) {
+  clip("pick");
   const box = $("today-pick");
   const note = (text) => box.replaceChildren(el("p", { className: "hint", textContent: text }));
   note("Looking around you…");

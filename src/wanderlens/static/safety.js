@@ -14,30 +14,21 @@ const LINES = [
   "I think I can see the corner. Stay on the line.",
 ];
 const VOICE = "wanderlens-voice";
+// each line above is a clip in static/voice, one set per caller
+const CALLERS = [["af_heart", "Woman, warm"], ["af_bella", "Woman, lively"], ["am_michael", "Man, calm"], ["am_fenrir", "Man, deep"]];
 const RECORDED = "caller-voice"; // a real person, kept beside your photos on this phone
-// the ordinary speaking voices; phones also ship singing and joke ones
-const NATURAL = /Samantha|Daniel|Karen|Moira|Rishi|Aaron|Arthur|Martha|Nicky|Catherine|Gordon|Tessa|Ava|Evan|Nathan|Zoe|Allison|Susan|Tom|Oliver|Serena|Isha|Veena|Google (US|UK)|Natural|Enhanced|Premium/i;
-
-function phoneVoices() {
-  const english = window.speechSynthesis?.getVoices().filter((v) => v.lang.startsWith("en")) ?? [];
-  const natural = english.filter((v) => NATURAL.test(v.name));
-  return natural.length ? natural : english;
-}
-
-const chosenVoice = () => {
-  let name = "";
-  try { name = localStorage.getItem(VOICE) ?? ""; } catch { /* private mode */ }
-  const voices = phoneVoices();
-  return voices.find((v) => v.name === name) ?? voices.find((v) => /Enhanced|Premium|Natural/i.test(v.name)) ?? null;
+const callerVoice = () => {
+  let kept = "";
+  try { kept = localStorage.getItem(VOICE) ?? ""; } catch { /* private mode */ }
+  if (CALLERS.some(([id]) => id === kept)) return kept;
+  return /dad|papa|bro|uncle|grandpa/i.test(callerName()) ? "am_michael" : "af_heart";
 };
 
-// one line in the chosen voice; a timer covers phones that never say they have finished
+// only if a clip cannot be loaded; a timer covers phones that never say they have finished
 function speakAs(text) {
   return new Promise((done) => {
     if (!window.speechSynthesis) return setTimeout(done, 2500);
     const line = new SpeechSynthesisUtterance(text);
-    const voice = chosenVoice();
-    if (voice) line.voice = voice;
     const timer = setTimeout(done, 3500 + text.length * 80);
     line.onend = line.onerror = () => { clearTimeout(timer); done(); };
     speechSynthesis.speak(line);
@@ -124,7 +115,13 @@ function playPart(call, buffer, [start, length]) {
 // The caller says one thing, then it is your turn, until the call ends.
 async function converse(call) {
   await openEar(call);
-  let say = (n) => speakAs(LINES[n % LINES.length]);
+  const voice = callerVoice();
+  let say = async (n) => {
+    const line = n % LINES.length;
+    const buffer = await loadClip(`${voice}-${line}`);
+    if (pretend !== call) return;
+    return buffer ? playPart(call, buffer, [0, buffer.duration]) : speakAs(LINES[line]);
+  };
   const bytes = await recording();
   if (bytes) {
     try {
@@ -197,6 +194,7 @@ function ringIn(seconds) {
   // inside the tap, or the iPhone will not let the sound and voice play later
   context()?.resume();
   window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" "));
+  LINES.forEach((_, line) => loadClip(`${callerVoice()}-${line}`)); // ready before you answer
   navigator.wakeLock?.request("screen").then((lock) => { if (pretend) pretend.lock = lock; }).catch(() => {});
   $("sheet")?.remove();
   if (!seconds) return incoming();
@@ -255,20 +253,17 @@ function recorderRow() {
   return el("div", { className: "voice-record" }, note, main, forget);
 }
 
-// the voices already on the phone, for when nothing is recorded
+// who sounds like the caller, when nothing is recorded
 function voiceRow() {
-  const pick = el("select", { ariaLabel: "Caller's voice" });
-  const fill = () => {
-    const current = chosenVoice()?.name;
-    pick.replaceChildren(...phoneVoices().map((v) => el("option", { value: v.name, textContent: `${v.name} (${v.lang})`, selected: v.name === current })));
-    pick.hidden = !pick.options.length;
-  };
-  fill();
-  window.speechSynthesis?.addEventListener("voiceschanged", fill, { once: true });
+  const current = callerVoice();
+  const pick = el("select", { ariaLabel: "Caller's voice" },
+    ...CALLERS.map(([id, label]) => el("option", { value: id, textContent: label, selected: id === current })));
   pick.onchange = () => {
     try { localStorage.setItem(VOICE, pick.value); } catch { /* private mode */ }
-    speechSynthesis.cancel();
-    speakAs("Hey! Finally. Where are you?");
+    const was = muted;
+    muted = false; // you asked to hear it
+    clip(`${pick.value}-0`);
+    muted = was;
   };
   return pick;
 }

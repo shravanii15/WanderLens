@@ -57,6 +57,36 @@ function notify(mark, title, text, action) {
   popTimer = setTimeout(() => node.remove(), 6000);
 }
 
+// Recorded lines (made once with the open-source Kokoro voice, see scripts/make_voices.py).
+const clips = new Map();
+
+function loadClip(name) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return Promise.resolve(null);
+  audio ??= new Context();
+  if (!clips.has(name)) {
+    clips.set(name, fetch(`/static/voice/${name}.mp3`)
+      .then((reply) => (reply.ok ? reply.arrayBuffer() : Promise.reject(new Error("missing"))))
+      .then((bytes) => audio.decodeAudioData(bytes))
+      .catch(() => { clips.delete(name); return null; }));
+  }
+  return clips.get(name);
+}
+
+// Call from a tap. Says nothing when sounds are off.
+function clip(name) {
+  if (muted) return;
+  const ready = loadClip(name);
+  audio?.resume();
+  ready.then((buffer) => {
+    if (!buffer) return;
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audio.destination);
+    source.start();
+  });
+}
+
 // Speaks a line and resolves when it is done. A timer covers browsers that never say so.
 function say(text) {
   return new Promise((done) => {

@@ -56,6 +56,7 @@ Copyright (c) 2026 Shravani. Free software under the GNU Affero General Public L
 later (see `LICENSE`). If you run a changed version for others, you must publish your changes.
 
 - Public transport directions: [Transitous](https://transitous.org/sources/), non-commercial use.
+- Call and guide voices: made once with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
 - Places and map data: (c) OpenStreetMap contributors (ODbL).
 - Walking map: [OpenFreeMap](https://openfreemap.org), (c) [OpenMapTiles](https://openmaptiles.org), drawn with MapLibre GL.
 - Place stories: the English [Wikipedia](https://en.wikipedia.org), CC BY-SA 4.0.

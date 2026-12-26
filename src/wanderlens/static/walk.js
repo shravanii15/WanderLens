@@ -127,6 +127,7 @@ function pointAt(points, metresAlong) {
 async function walkWith(place) {
   endWalk();
   sound("whoosh"); // inside the tap, so later chimes are allowed
+  clip("walk");
   // iPhones ask for the compass, and only from a tap: it is what turns the map
   const compass = window.DeviceOrientationEvent?.requestPermission?.().catch(() => "denied");
   const goal = [place.lat, place.lon];

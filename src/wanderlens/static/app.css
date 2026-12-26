@@ -534,3 +534,11 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 .tour-card { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; min-height: 55vh; justify-content: center; text-align: center; background: var(--bg); border-radius: 28px 28px 0 0; padding: 28px 26px calc(24px + env(safe-area-inset-bottom)); animation: up .3s ease both; }
 .tour-card i { font-style: normal; font-size: 3.4rem; }
 .tour-card small { color: var(--muted); }
+.ask-talk { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.ask-you { align-self: flex-end; max-width: 85%; margin: 0; padding: 10px 14px; border-radius: 18px 18px 4px 18px; background: var(--ink, #191715); color: var(--bg); }
+.ask-answer { padding: 14px 16px; border-radius: 4px 18px 18px 18px; background: rgb(128 120 110 / .12); }
+.ask-row { display: flex; gap: 8px; }
+.ask-row input { flex: 1; min-width: 0; }
+.ask-row button { width: auto; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ask-chips button { width: auto; font-size: .85rem; }

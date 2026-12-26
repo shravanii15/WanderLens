@@ -14,6 +14,7 @@ function setHomeStep(finish) {
   const note = el("p", { textContent: "Then going home is one tap from anywhere. It stays on this phone." });
   const locate = el("button", { textContent: "📍 I'm at home now" });
   locate.onclick = () => busy(locate, async () => {
+    clip("home"); // started inside the tap
     const [lat, lon] = await here();
     keepSpot("home", { place_id: "home", name: "Home", address: "", category: "home", lat, lon });
     finish();
@@ -38,7 +39,7 @@ function openTour() {
     if (n === TOUR.length) return card.replaceChildren(...setHomeStep(finish));
     const [mark, title, text] = TOUR[n];
     const next = el("button", { textContent: "Next" });
-    next.onclick = () => show(n + 1);
+    next.onclick = () => { if (!n) clip("welcome"); show(n + 1); };
     const skip = el("button", { className: "text-button", textContent: "Skip" });
     skip.onclick = finish;
     card.replaceChildren(el("i", { textContent: mark }), el("h2", { textContent: title }), el("p", { textContent: text }),
