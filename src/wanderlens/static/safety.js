@@ -50,19 +50,93 @@ const context = () => {
 };
 const recording = () => photoStore("readonly", (store) => store.get(RECORDED)).catch(() => null);
 
-// Play the recorded person, over and over, until the call ends.
-async function playRecording(call, bytes) {
+// The phone listens only for how loud you are, so the caller can wait until you finish.
+// No words are recognised, and nothing is recorded or sent anywhere.
+async function openEar(call) {
   const speakers = context();
-  const buffer = await speakers.decodeAudioData(bytes.slice(0));
-  const again = () => {
-    if (pretend !== call) return;
-    call.source = speakers.createBufferSource();
-    call.source.buffer = buffer;
-    call.source.connect(speakers.destination);
-    call.source.onended = () => call.timers.push(setTimeout(again, 3000));
-    call.source.start();
-  };
-  again();
+  if (!speakers || !navigator.mediaDevices?.getUserMedia) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (pretend !== call) return stream.getTracks().forEach((track) => track.stop());
+    call.mic = stream;
+    call.ear = speakers.createAnalyser();
+    speakers.createMediaStreamSource(stream).connect(call.ear);
+  } catch { /* without the microphone the caller just leaves pauses */ }
+}
+
+// Resolves a moment after you stop talking, or after a while if you say nothing.
+function yourTurn(call) {
+  return new Promise((done) => {
+    if (!call.ear) return call.timers.push(setTimeout(done, 3500 + Math.random() * 2000));
+    const wave = new Float32Array(call.ear.fftSize);
+    const start = Date.now();
+    let spoke = 0, room = 0.01;
+    const check = () => {
+      if (pretend !== call) return;
+      call.ear.getFloatTimeDomainData(wave);
+      const level = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
+      const now = Date.now();
+      // louder than the room by a clear margin counts as your voice
+      if (level > Math.max(0.025, room * 3)) spoke = now;
+      else room = room * 0.9 + level * 0.1;
+      if ((spoke && now - spoke > 900) || (!spoke && now - start > 6000) || now - start > 20000) return done();
+      call.timers.push(setTimeout(check, 100));
+    };
+    check();
+  });
+}
+
+// Cut a recording into its sentences, at the pauses, so each can wait for your reply.
+function sentences(buffer) {
+  const data = buffer.getChannelData(0), step = Math.round(buffer.sampleRate * 0.05);
+  const loud = [];
+  for (let i = 0; i < data.length; i += step) {
+    const part = data.subarray(i, i + step);
+    loud.push(Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length));
+  }
+  const floor = Math.max(...loud) * 0.08;
+  const found = [];
+  let from = null, last = 0;
+  loud.forEach((level, i) => {
+    if (level <= floor) return;
+    if (from !== null && i - last > 12) { found.push([from, last]); from = null; } // 0.6 s of quiet
+    from ??= i;
+    last = i;
+  });
+  if (from !== null) found.push([from, last]);
+  return found.map(([a, b]) => {
+    const start = Math.max(0, a * 0.05 - 0.15);
+    return [start, Math.min(buffer.duration, (b + 1) * 0.05 + 0.2) - start];
+  });
+}
+
+function playPart(call, buffer, [start, length]) {
+  return new Promise((done) => {
+    const source = context().createBufferSource();
+    call.source = source;
+    source.buffer = buffer;
+    source.connect(context().destination);
+    source.onended = done;
+    source.start(0, start, length);
+  });
+}
+
+// The caller says one thing, then it is your turn, until the call ends.
+async function converse(call) {
+  await openEar(call);
+  let say = (n) => speakAs(LINES[n % LINES.length]);
+  const bytes = await recording();
+  if (bytes) {
+    try {
+      const buffer = await context().decodeAudioData(bytes.slice(0));
+      const parts = sentences(buffer);
+      if (parts.length) say = (n) => playPart(call, buffer, parts[n % parts.length]);
+    } catch { /* an unreadable recording: use the phone's voice */ }
+  }
+  for (let n = 0; pretend === call; n++) {
+    await say(n);
+    if (pretend === call) await yourTurn(call);
+  }
 }
 
 let pretend = null; // the call that is coming or going on
@@ -80,6 +154,7 @@ function endCall() {
   pretend.box?.remove();
   window.speechSynthesis?.cancel();
   const source = pretend.source;
+  pretend.mic?.getTracks().forEach((track) => track.stop());
   pretend = null;
   try { source?.stop(); } catch { /* already finished */ }
 }
@@ -112,16 +187,8 @@ function incoming() {
     const tick = () => { state_.textContent = `${Math.floor(seconds / 60)}:${String(seconds++ % 60).padStart(2, "0")}`; };
     tick();
     pretend.clock = setInterval(tick, 1000);
-    const call = pretend;
-    recording().then((bytes) => (bytes ? playRecording(call, bytes).catch(() => talk(call, 0)) : talk(call, 0)));
+    converse(pretend);
   };
-}
-
-// one line, then a pause long enough for you to "reply"
-async function talk(call, n) {
-  if (pretend !== call) return;
-  await speakAs(LINES[n % LINES.length]);
-  if (pretend === call) call.timers.push(setTimeout(() => talk(call, n + 1), 2800 + Math.random() * 2500));
 }
 
 function ringIn(seconds) {
@@ -221,7 +288,7 @@ function openSafety() {
   share.onclick = () => busy(share, shareWhereIAm);
   const country = $("city").value === "Mumbai" || $("city").value === "Delhi" ? "112" : "911";
   results.replaceChildren(
-    el("p", { className: "hint", textContent: "A pretend call, so you can walk away. Who should it be?" }), name,
+    el("p", { className: "hint", textContent: "A pretend call, so you can walk away. Allow the microphone and the caller waits while you talk. Who should it be?" }), name,
     voiceRow(), recorderRow(), el("div", { className: "call-when" }, ...when), share,
     ...(state.hotel ? [goButton(state.hotel, "🏨 Take me to my hotel")] : []),
     el("a", { className: "sos", href: `tel:${country}`, textContent: `In danger? Call ${country}` }));

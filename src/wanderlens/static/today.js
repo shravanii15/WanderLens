@@ -30,7 +30,7 @@ function setSpot(key, label) {
   find.onclick = () => busy(find, async () => {
     const query = input.value.trim();
     if (query.length < 2) throw new Error("Type the address or name.");
-    const found = await api("POST", "/api/places/search", { query, city: $("city").value });
+    const found = await findNear(query);
     if (!found.length) throw new Error("Not found. Try the street address.");
     choices.replaceChildren(...found.map((place) => {
       const pick = el("button", { className: "ghost result" }, el("strong", { textContent: place.name }), el("small", { textContent: place.address }));
@@ -96,16 +96,16 @@ const CENTRES = { "New York": [40.75, -73.98], Mumbai: [19.07, 72.87], Delhi: [2
 const SKY = (day) => (day.wet ? "🌧️" : day.high >= 30 ? "🥵" : day.high <= 5 ? "🥶" : "🌤️");
 let weatherFor = "";
 
-async function todayWeather(city) {
+async function todayWeather(city, at = CENTRES[city]) {
   const date = new Date().toLocaleDateString("en-CA");
-  if (weatherFor === `${city}|${date}` || !CENTRES[city]) return;
+  if (weatherFor === `${city}|${date}` || !at) return;
   weatherFor = `${city}|${date}`;
   $("today-weather").hidden = true;
   try {
-    const [day] = await api("POST", "/api/season", { at: CENTRES[city], start_date: date, days: 1 });
+    const [day] = await api("POST", "/api/season", { at, start_date: date, days: 1 });
     if (day.high == null) return;
     const holiday = day.events[0] ? ` · 🎉 ${day.events[0].name}` : "";
-    $("today-weather").textContent = `${SKY(day)} ${Math.round(day.high * 9 / 5 + 32)}°F / ${Math.round(day.high)}°C in ${city}${holiday}`;
+    $("today-weather").textContent = `${SKY(day)} ${Math.round(day.high * 9 / 5 + 32)}°F / ${Math.round(day.high)}°C ${city === "near you" ? city : `in ${city}`}${holiday}`;
     $("today-weather").hidden = false;
     // it rains or snows on the picture only when the forecast says it will outside
     $("today-hero").dataset.sky = !day.wet ? "" : day.high <= 2 ? "snow" : "rain";
@@ -134,11 +134,56 @@ function tripCountdown() {
   $("today-trip").textContent = days === 0 ? `🧳 Your ${city} trip starts today!` : `🧳 ${city} in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
+const AWAY = 60000; // metres from a city the app has photos for
+let around = null; // where you are and what is worth seeing there, when that is somewhere else
+
+// If you are not in one of the app's cities, Today is about your surroundings.
+async function lookAround() {
+  const at = await here().catch(() => null);
+  if (!at) return;
+  const city = Object.keys(CENTRES).find((name) => metres(at, ...CENTRES[name]) < AWAY);
+  if (city) {
+    around = null;
+    return todayWeather(city);
+  }
+  todayWeather("near you", at);
+  if (around && metres(at, ...around.at) < 2000) return showNearby();
+  around = { at, spots: [] };
+  try {
+    around.spots = (await overpass(SIGHTS, at, 12000)).map((item) => ({ name: item.tags?.["name:en"] ?? item.tags?.name,
+      lat: item.lat ?? item.center?.lat, lon: item.lon ?? item.center?.lon, wikidata: item.tags?.wikidata,
+      place_id: `${item.type[0].toUpperCase()}${item.id}`, category: item.tags?.tourism ?? item.tags?.leisure ?? "place" }))
+      .filter((spot) => spot.name && spot.wikidata);
+  } catch { /* the free map search is busy */ }
+  showNearby();
+}
+
+async function showNearby() {
+  const here_ = around;
+  const hero = $("today-hero");
+  const spot = here_.spots[(new Date().getDate() + spotShift) % (here_.spots.length || 1)];
+  hero.querySelector(".credit")?.remove();
+  hero.style.removeProperty("--photo");
+  $("today-spot").textContent = spot ? spot.name : "Ask below for somewhere close";
+  hero.querySelector("small").textContent = "Near you today";
+  $("today-go").hidden = !spot;
+  if (!spot) return;
+  $("today-go").onclick = () => getThere(spot);
+  const photo = await fetchPhoto(spot.wikidata).catch(() => null);
+  if (!photo || around !== here_ || $("today-spot").textContent !== spot.name) return;
+  hero.style.setProperty("--photo", `url("${photo.url}")`);
+  hero.querySelector(".credit")?.remove();
+  hero.append(photoCredit(photo));
+}
+
 // a different sight each day, the same one all day
 function todaysSpot() {
+  if (around) return showNearby();
   const places = cityIdeas();
   const hero = $("today-hero");
   if (!places.length) return;
+  hero.querySelector("small").textContent = "Today's spot";
+  $("today-go").hidden = false;
   const now = new Date();
   const place = places[(Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 86400000) + spotShift) % places.length];
   hero.style.setProperty("--photo", `url("${place.photo.url}")`);
@@ -173,7 +218,8 @@ function renderToday() {
   $("today-hero").dataset.time = hour < 6 || hour >= 20 ? "night" : hour >= 17 ? "dusk" : "day";
   todaysSpot();
   dressTiles();
-  todayWeather($("city").value || "New York");
+  if (!around) todayWeather($("city").value || "New York");
+  lookAround();
   tripCountdown();
   mealNudge(hour);
   const saved = mySpots();

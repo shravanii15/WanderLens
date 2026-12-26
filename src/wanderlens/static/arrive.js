@@ -56,7 +56,7 @@ function journeyView(journey) {
 }
 
 async function fetchJourney(from, to, when) {
-  const { journey } = await api("POST", "/api/transit", { start: [from.lat, from.lon], end: [to.lat, to.lon], when });
+  const { journey } = await api("POST", "/api/transit", { start: [from.lat, from.lon], end: [to.lat, to.lon], when, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (!journey) throw new Error("No public transport route found. Use Google Maps.");
   return journey;
 }

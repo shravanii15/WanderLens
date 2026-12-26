@@ -39,6 +39,10 @@ class MentionsOut(BaseModel):
 class SearchIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
     city: str = Field(default="", max_length=80)
+    # where the person is, to find places around them instead of in a named city
+    near: tuple[
+        Annotated[float, Field(ge=-90, le=90)], Annotated[float, Field(ge=-180, le=180)]
+    ] | (None) = None
 
 
 Latitude = Annotated[float, Field(ge=-90, le=90)]
@@ -50,6 +54,8 @@ class RouteIn(BaseModel):
     end: tuple[Latitude, Longitude]
     # the traveller's own clock, because night and rush hour charges depend on it
     when: dt.datetime
+    # the phone's time zone, for places outside the built-in areas
+    zone: str = Field(default="", max_length=60)
 
 
 class RouteOut(BaseModel):
@@ -211,7 +217,7 @@ def create_app(
 
     @app.post("/api/places/search", response_model=list[Place])
     async def search(body: SearchIn):
-        return await guard(service.search(body.query, body.city))
+        return await guard(service.search(body.query, body.city, near=body.near))
 
     @app.post("/api/plan", response_model=Plan)
     async def plan(body: PlanIn):
@@ -253,7 +259,7 @@ def create_app(
     @app.post("/api/transit", response_model=TransitOut)
     async def directions(body: RouteIn):
         try:
-            found = await transit_service.journey(body.start, body.end, body.when)
+            found = await transit_service.journey(body.start, body.end, body.when, body.zone)
         except Unavailable as error:
             raise HTTPException(502, str(error)) from error
         return TransitOut(journey=found)

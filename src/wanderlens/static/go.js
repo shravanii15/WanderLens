@@ -99,10 +99,16 @@ async function getThere(place) {
   }
 }
 
+// Places around you when location is allowed, otherwise in the city picked for the trip.
+async function findNear(query) {
+  const near = await here().catch(() => null);
+  return api("POST", "/api/places/search", { query, city: $("city").value, near });
+}
+
 $("where-find").onclick = () => busy($("where-find"), async () => {
   const query = $("where").value.trim();
   if (query.length < 2) throw new Error("Type where you want to go.");
-  const found = await api("POST", "/api/places/search", { query, city: $("city").value });
+  const found = await findNear(query);
   if (!found.length) throw new Error("Not found. Try the street address.");
   $("where-results").replaceChildren(...found.map((place) => {
     const pick = el("button", { className: "ghost result" }, el("strong", { textContent: place.name }),

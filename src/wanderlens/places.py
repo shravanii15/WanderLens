@@ -107,11 +107,22 @@ class PlaceService:
             self._places.pop(next(iter(self._places)))
         self._places[place.place_id] = place
 
-    async def search(self, query: str, city: str, limit: int = 4) -> list[Place]:
-        key = f"{query.strip().lower()}|{city.strip().lower()}"
+    async def search(
+        self, query: str, city: str, limit: int = 4, near: tuple[float, float] | None = None
+    ) -> list[Place]:
+        area = f"{near[0]:.1f},{near[1]:.1f}" if near else city.strip().lower()
+        key = f"{query.strip().lower()}|{area}"
         if key not in self._searches:
-            q = f"{query}, {city}" if city else query
-            items = await self._get("/search", {"q": q, "limit": limit})
+            items = []
+            if near:
+                # first only within about 40 km, then anywhere
+                lat, lon = near
+                box = f"{lon - 0.4},{lat + 0.4},{lon + 0.4},{lat - 0.4}"
+                params = {"q": query, "limit": limit, "viewbox": box, "bounded": 1}
+                items = await self._get("/search", params)
+            if not items:
+                q = f"{query}, {city}" if city and not near else query
+                items = await self._get("/search", {"q": q, "limit": limit})
             places = [p for p in map(parse_place, items) if p]
             for place in places:
                 place.confidence = max(

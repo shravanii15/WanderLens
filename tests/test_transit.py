@@ -13,6 +13,7 @@ from wanderlens.transit import (
     decode_line,
     nearest_weekday,
     turns_in,
+    zone_for,
 )
 
 JFK, MIDTOWN = (40.6446, -73.7797), (40.758, -73.9855)
@@ -133,3 +134,11 @@ def test_a_small_jog_is_not_a_turn():
     for (a, b), (c, d) in itertools.pairwise(line):
         dense += [(a + (c - a) * k / 30, b + (d - b) * k / 30) for k in range(30)]
     assert turns_in([*dense, line[-1]]) == []
+
+
+def test_phone_zone_only_counts_inside_the_us():
+    tempe, paris = (33.42, -111.94), (48.86, 2.35)
+    assert str(zone_for(tempe, "America/Phoenix")) == "America/Phoenix"
+    assert zone_for(tempe, "America/Nowhere") is None
+    assert zone_for(tempe) is None
+    assert zone_for(paris, "America/Phoenix") is None

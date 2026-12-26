@@ -12,6 +12,8 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1]
 OUT = Path(".cache/e2e")
 OUT.mkdir(parents=True, exist_ok=True)
+# keeps the welcome tour from covering the pages under test
+SEEN = "localStorage.setItem('wanderlens-tour', '1')"
 SHOT = """<body style="font:32px sans-serif;padding:30px;background:#fff;color:#000">
 <p>&bull; Central Park</p><p>&bull; Levain Bakery</p><p>&bull; Grand Central Terminal</p></body>"""
 
@@ -21,7 +23,19 @@ with sync_playwright() as p:
     fake.set_content(SHOT)
     fake.screenshot(path=OUT / "input.png")
 
+    newcomer = browser.new_context(**p.devices["iPhone 13"]).new_page()
+    newcomer.goto(BASE)
+    newcomer.wait_for_selector("#tour")
+    for _ in range(5):
+        newcomer.click("#tour >> text=Next")
+    newcomer.screenshot(path=OUT / "tour.png")
+    newcomer.click("#tour >> text=Later")
+    newcomer.wait_for_selector("#tour", state="detached")
+    print("tour: ok")
+    newcomer.close()
+
     page = browser.new_context(**p.devices["iPhone 13"]).new_page()
+    page.add_init_script(SEEN)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(BASE)
@@ -155,6 +169,7 @@ with sync_playwright() as p:
     page.click("#share")
     page.wait_for_function("window.shared")
     friend = browser.new_context(**p.devices["iPhone 13"]).new_page()
+    friend.add_init_script(SEEN)
     friend.on("pageerror", lambda e: errors.append(str(e)))
     friend.goto(page.evaluate("window.shared"))
     friend.wait_for_selector("#plan h3")
@@ -169,6 +184,7 @@ with sync_playwright() as p:
         geolocation={"latitude": 40.758, "longitude": -73.9855},
         permissions=["geolocation"],
     ).new_page()
+    helper.add_init_script(SEEN)
     helper.on("pageerror", lambda e: errors.append(str(e)))
     helper.goto(BASE)
     helper.click("#help-tab")
@@ -197,6 +213,7 @@ with sync_playwright() as p:
         geolocation={"latitude": 40.758, "longitude": -73.9855},
         permissions=["geolocation"],
     )
+    walker.add_init_script(SEEN)
     on_foot = walker.new_page()
     on_foot.on("pageerror", lambda e: errors.append(str(e)))
     on_foot.goto(BASE)

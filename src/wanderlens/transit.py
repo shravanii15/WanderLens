@@ -8,7 +8,7 @@ import datetime as dt
 import itertools
 import math
 import time
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from pydantic import BaseModel
@@ -48,13 +48,23 @@ class Journey(BaseModel):
     timetable_of: dt.date | None = None
 
 
-def zone_for(point: Point) -> ZoneInfo | None:
+def zone_for(point: Point, phone_zone: str = "") -> ZoneInfo | None:
     """Local clock for the areas covered; the timetable service works in UTC."""
     if in_nyc(point) or airport(point):
         return ZoneInfo("America/New_York")
     south, north, west, east = INDIA
     if south <= point[0] <= north and west <= point[1] <= east:
         return ZoneInfo("Asia/Kolkata")
+    # elsewhere in the US, someone standing there has a phone set to the local time
+    if (
+        18 <= point[0] <= 72
+        and -180 <= point[1] <= -66
+        and phone_zone.startswith(("America/", "US/", "Pacific/"))
+    ):
+        try:
+            return ZoneInfo(phone_zone)
+        except (ValueError, ZoneInfoNotFoundError):
+            return None
     return None
 
 
@@ -187,10 +197,12 @@ class TransitService:
         self._sent: list[float] = []
         self._cache: dict[tuple, Journey | Walk | None] = {}
 
-    async def journey(self, start: Point, end: Point, when: dt.datetime) -> Journey | None:
-        zone = zone_for(start)
+    async def journey(
+        self, start: Point, end: Point, when: dt.datetime, phone_zone: str = ""
+    ) -> Journey | None:
+        zone = zone_for(start, phone_zone)
         if not zone:
-            raise Unavailable("Step-by-step directions cover New York and India for now.")
+            raise Unavailable("Step-by-step directions cover the US and India.")
         local = when.replace(tzinfo=zone, second=0, microsecond=0)
         found = await self._lookup(start, end, local, zone)
         if found:
