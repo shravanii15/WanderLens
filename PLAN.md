@@ -161,4 +161,5 @@ Phases 2 to 4 follow the scope document unchanged.
 - Not built: Apple Shortcut, export-file import, video, live re-plan, evaluation set.
 - Accounts and settings (requested 26 Dec 2026): email or Google sign-in, profile page,
   synced places and stamps. Google needs a free OAuth client id set on the host.
-- Waiting on a free TomTom key for live traffic and driving directions.
+- One map screen for walking, driving (OSRM, no traffic) and transit (Transitous).
+- Waiting on a free TomTom key for live traffic.

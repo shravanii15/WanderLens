@@ -195,7 +195,14 @@ def create_app(
             bucket, limit = (
                 ("search", 60)
                 if path
-                in ("/api/places/search", "/api/route", "/api/season", "/api/transit", "/api/walk")
+                in (
+                    "/api/places/search",
+                    "/api/route",
+                    "/api/season",
+                    "/api/transit",
+                    "/api/walk",
+                    "/api/drive",
+                )
                 else ("api", 180)
             )
             if not limiter.allow(f"{bucket}:{client}", limit):
@@ -275,6 +282,14 @@ def create_app(
     async def walking(body: WalkIn):
         try:
             found = await transit_service.walk(body.start, body.end)
+        except Unavailable as error:
+            raise HTTPException(502, str(error)) from error
+        return WalkOut(walk=found)
+
+    @app.post("/api/drive", response_model=WalkOut)
+    async def driving(body: WalkIn):
+        try:
+            found = await road_service.directions(body.start, body.end)
         except Unavailable as error:
             raise HTTPException(502, str(error)) from error
         return WalkOut(walk=found)

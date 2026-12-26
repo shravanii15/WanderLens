@@ -1,7 +1,6 @@
 "use strict";
 // Get me there: ways and prices from where you are to a place.
 
-const WAY_NAMES = { walk: "Walk", transit: "Transit", taxi: "Taxi" };
 const MAPS_MODE = { walk: "walking", transit: "transit", taxi: "driving" };
 const WAY_ICONS = { walk: "🚶", transit: "🚇", taxi: "🚕" };
 
@@ -25,6 +24,12 @@ function choose(ways) {
     }
   }
   return { cheapest, fastest, best, why };
+}
+
+function mapButton(text, run) {
+  const node = el("button", { className: "go", textContent: text });
+  node.onclick = run;
+  return node;
 }
 
 function goButton(place, text = "Get me there") {
@@ -72,11 +77,13 @@ async function getThere(place) {
       ...option.notes.map((note) => el("small", { textContent: note })),
       ...(option.source ? [el("small", {}, link(option.source, "official fare"))] : []),
       ...(option.mode === "walk" ? [walkButton(place)] : []),
+      ...(option.mode === "taxi" ? [mapButton("🚗 Drive it on our map", () => walkWith(place, "drive"))] : []),
       ...(option.mode === "transit" ? [journey ? journeyView(journey) : stepsButton({ lat: start[0], lon: start[1] }, place, when)] : []),
+      ...(option.mode === "transit" && journey ? [mapButton("🗺️ Follow it on our map", () => walkWith(port?.via ?? place, "transit", journey))] : []),
       ...(option.mode === "transit" && journey && port ? [el("small", {}, `Then ride the AirTrain from ${port.via.name} to ${port.name}, about ${extra} min. `,
         link(port.via.source, "official guide"))] : []),
-      button(`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: start.join(","), destination, travelmode: MAPS_MODE[option.mode] })}`,
-        `${WAY_NAMES[option.mode]} route in Google Maps`))]));
+      el("small", { className: "elsewhere" }, link(`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: start.join(","), destination, travelmode: MAPS_MODE[option.mode] })}`,
+        `or open in Google Maps`)))]));
 
     // all the ways side by side; a tap jumps to the details
     const compare = el("div", { className: "compare" }, ...ways.map((option) => {

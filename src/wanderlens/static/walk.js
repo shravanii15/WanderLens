@@ -124,14 +124,17 @@ function pointAt(points, metresAlong) {
   return points[points.length - 1];
 }
 
-async function walkWith(place) {
+// The one map screen, however you are going. `journey` is the transit trip to follow.
+async function walkWith(place, mode = "walk", journey = null) {
+  const driving = mode === "drive", riding = mode === "transit";
   endWalk();
   sound("whoosh"); // inside the tap, so later chimes are allowed
-  clip("walk");
+  if (mode === "walk") clip("walk");
   // iPhones ask for the compass, and only from a tap: it is what turns the map
   const compass = window.DeviceOrientationEvent?.requestPermission?.().catch(() => "denied");
   const goal = [place.lat, place.lon];
-  const arrowSign = el("span", { className: "walk-sign", textContent: "🚶" });
+  const going = driving ? "🚗" : riding ? "🚌" : "🚶";
+  const arrowSign = el("span", { className: "walk-sign", textContent: going });
   const headline = el("strong", { textContent: "Finding you…" });
   const detail = el("small", { textContent: `To ${place.name}` });
   const eta = el("strong");
@@ -147,7 +150,7 @@ async function walkWith(place) {
   const voice = tool("sound", muted ? "Muted" : "Voice", "ink");
   const list = tool("steps", "Steps", "ink");
   voice.classList.toggle("off", muted);
-  const stop = el("button", { className: "walk-end", ariaLabel: "End walk" }, icon("close"));
+  const stop = el("button", { className: "walk-end", ariaLabel: "End directions" }, icon("close"));
   const style = el("button", { className: "walk-style", ariaLabel: "Map colours and type", hidden: true }, icon("layers"));
   const back = el("button", { className: "walk-back", textContent: "◎ Back to me", hidden: true });
   const chips = ALONG.map(([, label]) => tool(label === "Food" ? "food" : label === "Toilets" ? "toilet" : "pharmacy", label, label.toLowerCase()));
@@ -160,9 +163,12 @@ async function walkWith(place) {
     el("div", { className: "walk-bar" }, back,
       el("div", { className: "walk-head" }, cover(plannedStop(place)?.stop.place ?? place, place.name),
         el("div", { className: "walk-eta" }, eta, rest), stop),
-      el("div", { className: "walk-track" }, el("b"), el("span", { textContent: "🚶" }), el("em", { textContent: "📍" })),
-      togo, panel, el("div", { className: "walk-dock" }, ...chips, lens, voice, list)));
+      el("div", { className: "walk-track" }, el("b"), el("span", { textContent: going }), el("em", { textContent: "📍" })),
+      togo, panel, el("div", { className: "walk-dock" }, ...(mode === "walk" ? [...chips, lens] : []), voice, list)));
   document.body.append(box);
+  box.dataset.mode = mode;
+  // how close counts as there, how early to warn of a turn, and how soon to re-route
+  const near = driving ? { there: 45, now: 45, warn: 300, off: 80, again: 15000 } : { there: 30, now: 20, warn: 70, off: 70, again: 30000 };
   const me = { box, goal, place, points: null, turns: [], at: null, heading: null, asked: 0, arrived: false, following: false, turned: 0 };
   walker = me;
   stop.onclick = endWalk;
@@ -195,12 +201,13 @@ async function walkWith(place) {
   };
 
   const showSteps = () => {
+    if (riding) return panel.replaceChildren(journeyView(journey));
     nameStreets();
     const rows = me.turns.map((turn, i) => el("li", {}, el("span", { textContent: ARROWS[turn.direction] }),
       el("div", {}, turnText(turn), el("small", { textContent: `after ${far(turn.along - (me.turns[i - 1]?.along ?? 0))}` }))));
     rows.push(el("li", {}, el("span", { textContent: "📍" }), el("div", {}, `Arrive at ${place.name}`)));
     panel.replaceChildren(el("ol", {}, ...rows),
-      link(directions(`${place.lat},${place.lon}`, "walking"), "Compare this route in Google Maps"));
+      link(directions(`${place.lat},${place.lon}`, driving ? "driving" : "walking"), "Compare this route in Google Maps"));
   };
   list.onclick = () => {
     if (!me.points) return status("The route is not ready yet.");
@@ -311,10 +318,61 @@ async function walkWith(place) {
     }, 2200);
   };
 
+  // transit comes with its route: draw it, and mark where to get on and off
+  const rides = riding ? journey.steps.filter((step) => step.mode !== "WALK" && step.path.length) : [];
+  const stopPins = () => rides.flatMap((step) => [
+    { at: step.path[0], name: `Get on ${step.line ?? ""}`.trim(), icon: RIDE[step.mode]?.[0] ?? "🚆", step },
+    { at: step.path.at(-1), name: "Get off", icon: "🔔", step }])
+    .map((mark_) => ({ ...mark_, lat: mark_.at[0], lon: mark_.at[1] }));
+  const showStop = (mark_) => {
+    panel.replaceChildren(el("strong", { textContent: `${mark_.icon} ${mark_.name}` }),
+      el("small", { textContent: tidy(mark_.name === "Get off" ? mark_.step.destination : mark_.step.origin) }));
+    panel.hidden = false;
+    panel.dataset.showing = "spot";
+  };
+
+  // Which leg you are on, what to do now, and a nudge before your stop.
+  const rideOn = () => {
+    const legs = journey.steps.filter((step) => step.path.length > 1);
+    const nearest = legs.map((step) => ({ step, ...onRoute(step.path, me.at) })).sort((a, b) => a.off - b.off)[0];
+    if (!nearest) return;
+    let { step } = nearest;
+    const left = nearest.total - nearest.along;
+    // at the end of a walk, the thing to do is the ride that follows
+    if (step.mode === "WALK" && left < 40) step = legs[legs.indexOf(step) + 1] ?? step;
+    const [mark, word] = RIDE[step.mode] ?? ["🚆", "Ride"];
+    arrowSign.textContent = mark;
+    if (step.mode === "WALK") {
+      headline.textContent = `Walk to ${tidy(step.destination)}`;
+      detail.textContent = `${far(left)} to go`;
+    } else {
+      const aboard = nearest.step === step && nearest.along > 150 && nearest.off < 60;
+      headline.textContent = aboard ? `Get off at ${tidy(step.destination)}` : `Take ${step.line ?? word} at ${step.depart}`;
+      detail.textContent = aboard ? `${far(left)} left on the ${step.line ?? word}` : `Get on at ${tidy(step.origin)}`;
+      if (aboard && left < 350 && !step.warned) {
+        step.warned = true;
+        notify("🔔", "Your stop is next", `Get off at ${tidy(step.destination)}`);
+        say(`Your stop is coming up. Get off at ${tidy(step.destination)}.`);
+        navigator.vibrate?.([200, 100, 200, 100, 200]);
+      }
+    }
+    eta.textContent = `${journey.arrive}`;
+    rest.textContent = `arrive at ${place.name}`;
+    togo.textContent = `${far(gap(me.at, goal))} away`;
+  };
+
   const getRoute = async () => {
     me.asked = Date.now();
+    if (riding) {
+      me.points = journey.steps.flatMap((step) => step.path);
+      if (me.points.length < 2) me.points = null;
+      me.marks = [];
+      draw();
+      me.map?.places(stopPins(), showStop, "sights");
+      return update();
+    }
     try {
-      const { walk } = await api("POST", "/api/walk", { start: me.at, end: goal });
+      const { walk } = await api("POST", driving ? "/api/drive" : "/api/walk", { start: me.at, end: goal });
       if (!walk || walker !== me) return;
       me.points = walk.points;
       me.far ??= walk.metres;
@@ -322,12 +380,12 @@ async function walkWith(place) {
       me.marks = walk.points.map((_, i) => onRoute(walk.points.slice(0, i + 1), walk.points[i]).total);
       me.turns = walk.turns.map((turn) => ({ ...turn, along: onRoute(walk.points, turn.at).along }));
     } catch {
-      status("No walking route right now. The line points straight there.");
+      status(`No ${driving ? "driving" : "walking"} route right now. The line points straight there.`);
     }
     if (walker !== me) return;
     draw();
     update();
-    if (me.points && !me.sights) {
+    if (mode === "walk" && me.points && !me.sights) {
       me.sights = true;
       showSights();
     }
@@ -336,7 +394,7 @@ async function walkWith(place) {
   const arrive = () => {
     me.arrived = true;
     // only say how far you walked if you set out from some way off
-    box.append(arrivalCard(place, me.far > 100 ? far(me.far) : ""));
+    box.append(arrivalCard(place, mode === "walk" && me.far > 100 ? far(me.far) : ""));
     // the camera and compass are done with
     removeEventListener("deviceorientation", me.compass);
     me.stream?.getTracks().forEach((track) => track.stop());
@@ -349,8 +407,9 @@ async function walkWith(place) {
 
   const update = () => {
     if (!me.at || walker !== me) return;
-    if (gap(me.at, goal) < 30) return me.arrived || arrive();
+    if (gap(me.at, goal) < near.there) return me.arrived || arrive();
     if (me.arrived) return;
+    if (riding) return rideOn();
     // the first turn still ahead of where you are on the line
     const here = me.points && onRoute(me.points, me.at);
     const turn = here && me.turns.find((t) => t.along > here.along + 3);
@@ -358,12 +417,12 @@ async function walkWith(place) {
     const left = here ? here.total - here.along : gap(me.at, goal);
     if (turn && !turn.street) nameStreets();
     arrowSign.textContent = turn ? ARROWS[turn.direction] : "⬆️";
-    headline.textContent = !turn ? "Keep going" : toTurn < 20 ? `${TURNS[turn.direction].slice(3)} now` : `In ${far(toTurn)}`;
+    headline.textContent = !turn ? "Keep going" : toTurn < near.now ? `${TURNS[turn.direction].slice(3)} now` : `In ${far(toTurn)}`;
     detail.textContent = turn ? turnText(turn) : `${place.name} is ahead`;
     const minutes = Math.max(1, Math.round(left * (me.pace ?? 0.013)));
     eta.textContent = `${minutes} min`;
     const clock = new Date(Date.now() + minutes * 60000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    rest.textContent = `to ${place.name} · arrive ${clock}`;
+    rest.textContent = `arrive ${clock} · ${place.name}`;
     togo.textContent = `${far(left)} to go`;
     // the little walker moves along as you do
     if (me.far) box.style.setProperty("--done", Math.max(0, Math.min(1, 1 - left / me.far)));
@@ -380,11 +439,11 @@ async function walkWith(place) {
       notify("📍", "Almost there", `${place.name} is just ahead`);
     }
     // each turn is spoken once on the way up and once at the corner
-    if (turn && toTurn < 20 && !turn.said) {
+    if (turn && toTurn < near.now && !turn.said) {
       turn.said = turn.warned = true;
       say(`${turnText(turn)} now.`);
       navigator.vibrate?.(80);
-    } else if (turn && toTurn < 70 && !turn.warned) {
+    } else if (turn && toTurn < near.warn && !turn.warned) {
       turn.warned = true;
       say(`In ${spoken(toTurn)}, ${TURNS[turn.direction].slice(3).toLowerCase()}${turn.street ? ` onto ${turn.street}` : ""}.`);
     }
@@ -400,8 +459,8 @@ async function walkWith(place) {
       else {
         follow();
         // strayed well off the route: ask again, not more than twice a minute
-        const off = me.points && onRoute(me.points, me.at).off > 70;
-        if (off && Date.now() - me.asked > 30000) getRoute();
+        const off = !riding && me.points && onRoute(me.points, me.at).off > near.off;
+        if (off && Date.now() - me.asked > near.again) getRoute();
       }
       update();
     }, () => { headline.textContent = "Allow location to walk with you."; }, { enableHighAccuracy: true, maximumAge: 2000 });

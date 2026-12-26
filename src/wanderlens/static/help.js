@@ -77,7 +77,7 @@ async function findNearby(label, filter) {
         el("strong", { textContent: tags.name || label }),
         el("small", {}, `${away < 1000 ? `${away} m` : `${(away / 1000).toFixed(1)} km`} away${notes ? ` · ${notes}` : ""} · `,
           link(`https://www.openstreetmap.org/${item.type}/${item.id}`, "source")),
-        button(directions(`${lat},${lon}`, "walking"), "Walk there"));
+        walkButton({ name: tags.name || label, lat, lon, place_id: `${item.type[0].toUpperCase()}${item.id}` }));
     }));
   } catch (error) {
     say(/location|browser/i.test(error.message) ? error.message : "The free map search is not answering. Use Google Maps above.");

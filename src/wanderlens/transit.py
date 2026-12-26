@@ -37,6 +37,8 @@ class Step(BaseModel):
     arrive: str
     minutes: int
     stops: int = 0
+    # the shape of this leg, for drawing it on the map
+    path: list[tuple[float, float]] = []
 
 
 class Journey(BaseModel):
@@ -76,6 +78,7 @@ def nearest_weekday(day: dt.date, today: dt.date) -> dt.date:
 class Turn(BaseModel):
     at: tuple[float, float]
     direction: str
+    street: str = ""
 
 
 class Walk(BaseModel):
@@ -157,6 +160,11 @@ def read_walk(data: dict) -> Walk | None:
     )
 
 
+def leg_path(leg: dict) -> list[tuple[float, float]]:
+    shape = leg.get("legGeometry")
+    return decode_line(shape["points"], shape["precision"]) if shape else []
+
+
 def read_journey(data: dict, zone: ZoneInfo) -> Journey | None:
     def clock(stamp: str) -> str:
         return dt.datetime.fromisoformat(stamp).astimezone(zone).strftime("%H:%M")
@@ -177,6 +185,7 @@ def read_journey(data: dict, zone: ZoneInfo) -> Journey | None:
             arrive=clock(leg["endTime"]),
             minutes=round(leg["duration"] / 60),
             stops=len(leg.get("intermediateStops") or []) + 1,
+            path=leg_path(leg),
         )
         for leg in best["legs"]
     ]

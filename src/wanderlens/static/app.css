@@ -550,3 +550,4 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 .recovery { font: 700 1.25rem ui-monospace, monospace; text-align: center; letter-spacing: .06em; }
 .google { display: flex; justify-content: center; }
 .danger { color: #b3261e; }
+.elsewhere { display: block; text-align: center; }

@@ -12,7 +12,7 @@ const ANSWERS = [
   ["backup code new phone restore transfer lost data", "How do I move to a new phone?", "On Trips, tap Backup code and copy it. Paste it on the other phone. Photos and recordings stay behind.", "Open backup code", () => openBackup()],
   ["get there directions route bus train metro subway taxi price cost cheap fare", "How do I get somewhere?", "On Help, type where you want to go. It compares walking, transit and taxi.", "Open Help", goTo("help")],
   ["walk walking navigate turn map arrow camera", "How does walking navigation work?", "Get directions, then tap Walk with me. Keep the screen on: an iPhone stops sharing location when it locks.", "Open Help", goTo("help")],
-  ["drive driving car traffic live", "Is there driving navigation or live traffic?", "Not yet. For driving and live traffic, use the Google Maps button on any route.", "Open Help", goTo("help")],
+  ["drive driving car traffic live", "Is there driving navigation or live traffic?", "You can drive with turn-by-turn directions on our map: tap Drive it on our map. There is no live traffic yet. Keep the app open.", "Open Help", goTo("help")],
   ["airport landed flight hotel arrive jfk newark laguardia", "I have just landed. What now?", "On Help, use Just landed for airport to hotel, step by step. New York airports for now.", "Open Help", goTo("help")],
   ["food eat hungry restaurant cafe", "Where can I eat?", "On Today, tap I'm hungry for a place within a ten minute walk.", "Open Today", goTo("today")],
   ["pharmacy toilet bathroom medicine nearby", "Where is a pharmacy or toilet?", "On Help, tap what you need under the nearby buttons.", "Open Help", goTo("help")],
