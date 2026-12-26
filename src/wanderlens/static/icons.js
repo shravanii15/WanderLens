@@ -20,6 +20,11 @@ const ICONS = {
   sound: "M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11",
   steps: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   close: "M6 6l12 12M18 6 6 18",
+  today: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
+  home: "M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10",
+  work: "M3 8h18v12H3zM9 8V4h6v4M3 13h18",
+  gym: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12",
+  layers: "M12 3 2 8l10 5 10-5zM2 13l10 5 10-5",
   scene: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01",
 };
 

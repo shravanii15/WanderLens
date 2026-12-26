@@ -145,13 +145,14 @@ async function walkWith(place) {
   const list = tool("steps", "Steps", "ink");
   voice.classList.toggle("off", muted);
   const stop = el("button", { className: "walk-end", ariaLabel: "End walk" }, icon("close"));
+  const style = el("button", { className: "walk-style", ariaLabel: "Map colours and type", hidden: true }, icon("layers"));
   const back = el("button", { className: "walk-back", textContent: "◎ Back to me", hidden: true });
   const chips = ALONG.map(([, label]) => tool(label === "Food" ? "food" : label === "Toilets" ? "toilet" : "pharmacy", label, label.toLowerCase()));
   const panel = el("div", { className: "walk-panel", hidden: true });
   const video = el("video", { autoplay: true, muted: true, playsInline: true });
   const arrow = el("div", { className: "walk-arrow", textContent: "➤" });
   const canvas = el("div", { className: "walk-map" });
-  const box = el("div", { id: "walk" }, canvas, video, arrow,
+  const box = el("div", { id: "walk" }, canvas, video, arrow, style,
     el("div", { className: "walk-top" }, arrowSign, el("div", {}, headline, detail)),
     el("div", { className: "walk-bar" }, back,
       el("div", { className: "walk-head" }, cover(plannedStop(place)?.stop.place ?? place, place.name),
@@ -200,8 +201,29 @@ async function walkWith(place) {
   };
   list.onclick = () => {
     if (!me.points) return status("The route is not ready yet.");
-    panel.hidden = !panel.hidden;
+    panel.hidden = !panel.hidden && panel.dataset.showing === "steps";
+    panel.dataset.showing = "steps";
     if (!panel.hidden) showSteps();
+  };
+
+  const showLooks = () => {
+    const now = mapChoice();
+    const option = (label, on, change, swatch) => {
+      const node = el("button", { className: on ? "look on" : "look" }, ...(swatch ? [el("i")] : []), label);
+      if (swatch) node.firstChild.style.background = `linear-gradient(135deg, ${swatch.land ?? "#f2efe9"} 45%, ${swatch.water ?? "#aad3df"} 45% 70%, ${swatch.major ?? "#fc6"} 70%)`;
+      node.onclick = () => { me.map.wear(change); showLooks(); follow(500); };
+      return node;
+    };
+    panel.replaceChildren(el("strong", { textContent: "Map colours" }),
+      el("div", { className: "looks" }, ...Object.entries(LOOKS).map(([key, look]) => option(look.label, now.look === key, { look: key }, look))),
+      el("strong", { textContent: "Map type" }),
+      el("div", { className: "looks" }, option("3D, tilted", !now.flat, { flat: false }), option("Flat, from above", now.flat, { flat: true })));
+    panel.hidden = false;
+    panel.dataset.showing = "looks";
+  };
+  style.onclick = () => {
+    if (!panel.hidden && panel.dataset.showing === "looks") panel.hidden = true;
+    else showLooks();
   };
 
   voice.onclick = () => {
@@ -242,6 +264,7 @@ async function walkWith(place) {
       el("small", {}, `${far(gap(me.at ?? goal, [spot.lat, spot.lon]))} from you${spot.hours ? ` · ${spot.hours}` : ""} · `,
         link(spot.source, "source")), go, close);
     panel.hidden = false;
+    panel.dataset.showing = "spot";
   };
 
   let wanted = ""; // the chip switched on
@@ -416,5 +439,6 @@ async function walkWith(place) {
   }
   if (walker !== me) return me.map?.remove();
   canvas.dataset.kind = me.map?.turns ? "turning" : "flat";
+  style.hidden = !me.map?.turns;
   locate();
 }

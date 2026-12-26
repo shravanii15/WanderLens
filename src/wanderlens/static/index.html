@@ -161,6 +161,19 @@
       <div id="guide"></div>
     </div>
 
+    <div id="view-today" hidden>
+      <header class="hero">
+        <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
+        <h1 id="today-hello"></h1>
+        <p id="today-date"></p>
+      </header>
+      <h2>Take me to</h2>
+      <div id="regulars" class="regulars"></div>
+      <h2>Can't decide?</h2>
+      <div id="decide" class="decides"></div>
+      <div id="today-pick"></div>
+    </div>
+
     <div id="view-trips" hidden>
       <header class="hero">
         <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
@@ -178,6 +191,7 @@
     <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
   </footer>
   <nav>
+    <button data-view="today" id="today-tab"><i data-icon="today"></i>Today</button>
     <button data-view="new"><i data-icon="create"></i>Create</button>
     <button data-view="plan"><i data-icon="map"></i>Plan</button>
     <button data-view="help" id="help-tab"><i data-icon="help"></i>Help</button>
@@ -198,6 +212,7 @@
   <script src="/static/arrive.js"></script>
   <script src="/static/walkmap.js"></script>
   <script src="/static/walk.js"></script>
+  <script src="/static/today.js"></script>
   <script src="/static/plan.js"></script>
 </body>
 </html>

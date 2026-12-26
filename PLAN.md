@@ -68,6 +68,12 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     pick that states its rule. Walks show photo pins for places along the route that have a
     Wikidata entry. No brand logos and no ratings.
 
+22. **Daily use** (approved 26 Dec 2026): a Today tab with Home, Work and Gym saved on the phone,
+    and "I'm hungry" / "Somewhere new", a random pick from OpenStreetMap within 800 m.
+
+23. **Map looks** (approved 26 Dec 2026): Sunset, Matcha, Night and Classic colours, tilted or
+    flat, remembered on the phone.
+
 ## 3. Stack
 
 | Layer | Choice |

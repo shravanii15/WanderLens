@@ -5,17 +5,31 @@
 const GL = "https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl";
 let glLibrary; // fetched on the first walk only
 
-// our own colours over the OpenFreeMap "liberty" style
+// Looks for the map: our own colours over the OpenFreeMap "liberty" style. Classic leaves it as it is.
+const LOOKS = {
+  sunset: { label: "Sunset", land: "#f7f1e8", water: "#b5d8dc", park: "#d3e4c2", building: "#eadfd0", tall: "#f6e3d8",
+    minor: "#ffffff", middle: "#fde9c8", major: "#f9d9b5", sky: "#f3b9a6", horizon: "#fde6d2" },
+  matcha: { label: "Matcha", land: "#f1f4e8", water: "#a9d3cf", park: "#bcd9a4", building: "#e1e6d2", tall: "#e4ead2",
+    minor: "#ffffff", middle: "#e9efc4", major: "#d6e3a8", sky: "#bfe0d6", horizon: "#eef5df" },
+  night: { label: "Night", land: "#1f1b2e", water: "#14263f", park: "#213b35", building: "#2c2640", tall: "#3a3357",
+    minor: "#4a4368", middle: "#6b5a80", major: "#8d6680", sky: "#0f0c22", horizon: "#3d2b56", casing: "#171325", text: "#efe8fb" },
+  classic: { label: "Classic", sky: "#a8d0f0", horizon: "#eef4fa" },
+};
 const PAINT = [
-  [/^background$/, "background-color", "#f7f1e8"],
-  [/^water$/, "fill-color", "#b5d8dc"],
-  [/^(park|landcover_grass|landcover_wood)$/, "fill-color", "#d3e4c2"],
-  [/^building$/, "fill-color", "#eadfd0"],
-  [/^building-3d$/, "fill-extrusion-color", "#f6e3d8"],
-  [/^(road|bridge)_(minor|street|service_track|link)$/, "line-color", "#ffffff"],
-  [/^(road|bridge)_secondary_tertiary$/, "line-color", "#fde9c8"],
-  [/^(road|bridge)_(trunk_primary|motorway)$/, "line-color", "#f9d9b5"],
+  [/^background$/, "background-color", "land"],
+  [/^water$/, "fill-color", "water"],
+  [/^(park|landcover_grass|landcover_wood)$/, "fill-color", "park"],
+  [/^(building|road_area_pattern|landuse_(residential|pitch|track|cemetery|hospital|school))$/, "fill-color", "building"],
+  [/^building-3d$/, "fill-extrusion-color", "tall"],
+  [/^(road|bridge)_(minor|street|service_track|link|path_pedestrian)$/, "line-color", "minor"],
+  [/^(road|bridge)_secondary_tertiary$/, "line-color", "middle"],
+  [/^(road|bridge)_(trunk_primary|motorway)$/, "line-color", "major"],
+  [/_casing$/, "line-color", "casing"],
 ];
+
+function mapChoice() {
+  try { return { look: "sunset", flat: false, ...JSON.parse(localStorage.getItem("wanderlens-map")) }; } catch { return { look: "sunset", flat: false }; }
+}
 
 const lngLat = ([lat, lon]) => [lon, lat];
 
@@ -54,12 +68,29 @@ async function glMap(box, goal, onDrag) {
     map.once("load", () => { clearTimeout(slow); done(); });
   }).catch((error) => { map.remove(); throw error; });
 
-  for (const layer of map.getStyle().layers) {
-    for (const [ids, property, colour] of PAINT) if (ids.test(layer.id)) map.setPaintProperty(layer.id, property, colour);
-  }
+  const styleLayers = map.getStyle().layers;
+  const original = new Map(); // the style's own values, to come back to
+  const set = (id, property, value) => {
+    const key = `${id}|${property}`;
+    if (!original.has(key)) original.set(key, map.getPaintProperty(id, property));
+    map.setPaintProperty(id, property, value);
+  };
+  let choice = mapChoice();
+  const dress = () => {
+    for (const [key, value] of original) map.setPaintProperty(...key.split("|"), value);
+    const look = LOOKS[choice.look] ?? LOOKS.sunset;
+    for (const layer of styleLayers) {
+      for (const [ids, property, part] of PAINT) if (look[part] && ids.test(layer.id)) set(layer.id, property, look[part]);
+      if (look.text && layer.type === "symbol") {
+        set(layer.id, "text-color", look.text);
+        set(layer.id, "text-halo-color", look.land);
+      }
+    }
+    // warm sky at the horizon and soft light, so the building sides are not grey
+    map.setSky({ "sky-color": look.sky, "horizon-color": look.horizon, "fog-color": look.land ?? "#ffffff", "sky-horizon-blend": 0.8, "horizon-fog-blend": 0.8, "fog-ground-blend": 0.6 });
+    if (map.getLayer("building-3d")) map.setLayoutProperty("building-3d", "visibility", choice.flat ? "none" : "visible");
+  };
   // shops and offices bury the route, and midtown towers would fill the screen
-  // warm sky at the horizon and soft light, so the building sides are not grey
-  map.setSky({ "sky-color": "#f3b9a6", "horizon-color": "#fde6d2", "fog-color": "#fbf6ee", "sky-horizon-blend": 0.8, "horizon-fog-blend": 0.8, "fog-ground-blend": 0.6 });
   map.setLight({ anchor: "viewport", color: "#fff1e2", intensity: 0.2 });
   const clutter = ["poi_r20", "poi_r7", "poi_r1", "poi_transit", "label_other", "road_major_rail", "road_major_rail_hatching",
     "road_transit_rail", "road_transit_rail_hatching", "road_one_way_arrow", "road_one_way_arrow_opposite"];
@@ -69,6 +100,7 @@ async function glMap(box, goal, onDrag) {
     map.setPaintProperty("building-3d", "fill-extrusion-base", 0);
     map.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.75);
   }
+  dress();
   const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
   map.addSource("walk", { type: "geojson", lineMetrics: true, data: line([]) });
   const round = { "line-cap": "round", "line-join": "round" };
@@ -84,6 +116,13 @@ async function glMap(box, goal, onDrag) {
 
   return {
     turns: true,
+    // change the look or the type while walking, and remember it
+    wear(next) {
+      choice = { ...choice, ...next };
+      try { localStorage.setItem("wanderlens-map", JSON.stringify(choice)); } catch { /* private mode */ }
+      dress();
+      map.easeTo({ pitch: choice.flat ? 0 : 55, duration: 500 });
+    },
     route(points, solid) {
       map.getSource("walk").setData(line(points.map(lngLat)));
       map.setPaintProperty("walk-line", "line-opacity", solid ? 1 : 0.45); // faint while it only points the way
@@ -94,7 +133,7 @@ async function glMap(box, goal, onDrag) {
     },
     // you sit in the lower part of the screen, looking ahead
     follow(at, bearing, time = 600) {
-      map.easeTo({ center: lngLat(at), bearing, pitch: 55, zoom: 17.6, duration: time,
+      map.easeTo({ center: lngLat(at), bearing, pitch: choice.flat ? 0 : 55, zoom: 17.6, duration: time,
         padding: { top: box.clientHeight * 0.3, bottom: 90, left: 0, right: 0 } });
     },
     overview(points) {
