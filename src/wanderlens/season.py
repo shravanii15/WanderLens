@@ -19,7 +19,9 @@ from wanderlens.places import USER_AGENT
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
-EVENTS = Path(__file__).parent / "static" / "guides" / "season-new-york.json"
+GUIDES = Path(__file__).parent / "static" / "guides"
+# south, north, west, east: only the Indian cities the app covers
+INDIAN_CITIES = [(28.40, 28.89, 76.84, 77.35), (18.89, 19.28, 72.77, 72.99)]
 YEARS = 5
 FRESH_SECONDS = 3 * 3600
 CACHE_LIMIT = 300
@@ -43,9 +45,14 @@ class SeasonDay(BaseModel):
 
 
 def events_on(date: dt.date, at: Point) -> list[Event]:
-    if not in_nyc(at):
+    lat, lon = at
+    if in_nyc(at):
+        name = "season-new-york.json"
+    elif any(s <= lat <= n and w <= lon <= e for s, n, w, e in INDIAN_CITIES):
+        name = "season-india.json"
+    else:
         return []
-    calendar = json.loads(EVENTS.read_text(encoding="utf-8"))
+    calendar = json.loads((GUIDES / name).read_text(encoding="utf-8"))
     keys = (date.isoformat(), date.strftime("%m-%d"))
     return [Event(**item) for item in calendar["dates"] if item["date"] in keys]
 

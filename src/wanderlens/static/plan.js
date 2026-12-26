@@ -104,6 +104,7 @@ function renderPlan() {
   $("save").textContent = state.dirty ? "Save" : "Saved";
   $("share").hidden = !saving;
   $("edit").hidden = state.shared;
+  $("replan").hidden = state.shared;
   $("edit").textContent = editing ? "Done editing" : "Edit plan";
   if (focusDay !== null && focusDay >= days.length) focusDay = 0;
 
@@ -127,7 +128,7 @@ function renderPlan() {
       el("h3", { textContent: dayName(day.date) }),
       seasonCard(day.date),
       ...(items.length ? items : [el("p", { className: "card hint", textContent: "Nothing planned. A free day." })]),
-      ...(day.stops.length ? [directions] : []))];
+      ...(day.stops.length ? [ticketButton(d), directions] : []))];
   });
   if (skipped.length) {
     blocks.push(el("div", { className: "card" }, el("h3", { textContent: "Left out" }),
@@ -202,6 +203,21 @@ function drawMap(days) {
   });
   map.invalidateSize();
   if (all.length) map.fitBounds(all, { padding: [30, 30], maxZoom: 15, animate: false });
+}
+
+// Choose days and order again, so a changed forecast can move outdoor places.
+async function replan() {
+  if (!confirm("Re-plan this trip? Your own ordering will be replaced.")) return;
+  const ids = [...state.trip.days.flat(), ...state.plan.skipped.map((s) => s.place.place_id)];
+  const plan = await api("POST", "/api/plan", {
+    place_ids: [...new Set(ids)], start_date: state.trip.start_date, days: state.trip.days.length,
+    pace: state.trip.pace, hotel_id: state.trip.hotel_id,
+  });
+  const trip = { ...state.trip, days: plan.days.map((d) => d.stops.map((s) => s.place.place_id)) };
+  season = { key: "", days: [] };
+  setTrip({ trip, plan, hotel: state.hotel }, { tripId: state.tripId, dirty: true });
+  renderPlan();
+  status("Plan updated. Save to keep it.");
 }
 
 async function saveTrip() {
@@ -304,6 +320,7 @@ $("make").onclick = (e) => busy(e.target, makePlan);
 $("save").onclick = (e) => busy(e.target, async () => { await saveTrip(); status("Trip saved."); });
 $("share").onclick = (e) => busy(e.target, shareTrip);
 $("calendar").onclick = exportCalendar;
+$("replan").onclick = (e) => busy(e.target, replan);
 $("edit").onclick = () => { editing = !editing; renderPlan(); };
 $("start-new").onclick = () => show("new");
 for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => show(tab.dataset.view);

@@ -49,6 +49,8 @@ def test_weather_server_down():
 def test_holidays_are_local_and_sourced():
     names = [e.name for e in events_on(dt.date(2027, 1, 1), NYC)]
     assert names == ["New Year's Day"] and events_on(dt.date(2027, 1, 1), MUMBAI) == []
+    assert [e.name for e in events_on(dt.date(2027, 10, 29), MUMBAI)] == ["Diwali"]
+    assert events_on(dt.date(2027, 10, 29), (51.5, -0.1)) == []
     assert events_on(dt.date(2028, 12, 31), NYC)[0].source.startswith("https://")
 
 

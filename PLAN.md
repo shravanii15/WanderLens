@@ -41,6 +41,11 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     non-commercial use only, credit shown), outdoor places moved off wet forecast days, New York
     holidays with sources, weekend and rush-hour notes. No live traffic or crowd data.
 
+15. **Day card** (25 Dec 2026): each day as one offline picture with addresses, closing times, travel,
+    fares, warnings, hotel and emergency number.
+    Re-plan button for a changed forecast. Indian holidays from the Supreme Court of India 2027
+    calendar; New York marathon, tipping and tax from the organiser and NYC Tourism.
+
 ## 3. Stack
 
 | Layer | Choice |

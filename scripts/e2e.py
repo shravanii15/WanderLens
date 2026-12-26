@@ -67,6 +67,16 @@ with sync_playwright() as p:
     page.screenshot(path=OUT / "plan.png")
     page.screenshot(path=OUT / "full.png", full_page=True)
 
+    page.click("button.ticket >> nth=0")
+    page.wait_for_selector("#sheet img.ticket-image")
+    page.wait_for_timeout(500)
+    page.locator("#sheet img.ticket-image").screenshot(path=OUT / "ticket.png")
+    page.click("#sheet >> text=Close")
+    page.once("dialog", lambda d: d.accept())
+    page.click("#replan")
+    page.wait_for_selector("#status:has-text('Plan updated')", timeout=60_000)
+    print("re-planned: True")
+
     # reorder, save, reload
     page.click("#edit")
     first = page.inner_text(".stop strong >> nth=0")
