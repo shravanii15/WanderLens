@@ -224,3 +224,21 @@ button.go { width: 100%; }
 .season p { margin: 8px 0 0; font-size: .9rem; }
 
 .ticket-image { display: block; width: 100%; margin: 10px 0; filter: drop-shadow(0 10px 20px rgb(60 40 30 / .25)); }
+.stamp-button { border-style: dashed; background: var(--card); color: var(--text); }
+.stamp-button.on { border: 2px solid #a8432a; color: #a8432a; }
+
+/* fun: play my day, stamp slam, confetti */
+#player { position: fixed; z-index: 1200; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto;
+  padding: 14px 16px; border-radius: 22px; background: #1d1a17; color: #fff; box-shadow: 0 16px 40px rgb(0 0 0 / .35); animation: rise .3s ease both; }
+#player p { margin: 0 0 8px; font-family: ui-serif, Georgia, serif; font-size: 1.15rem; }
+#player div { display: flex; gap: 8px; }
+#player button { margin: 0; min-height: 40px; padding: 6px; color: #fff; background: transparent; border-color: rgb(255 255 255 / .35); }
+.slam { position: fixed; z-index: 1400; top: 34%; left: 50%; width: 220px; height: 220px; margin-left: -110px; display: grid; place-content: center;
+  text-align: center; border: 8px double #a8432a; border-radius: 50%; color: #a8432a; background: rgb(251 246 238 / .92);
+  font: 700 1.6rem ui-monospace, Menlo, monospace; pointer-events: none; animation: slam 1.3s cubic-bezier(.2, 1.4, .4, 1) both; }
+.slam b, .slam span { display: block; }
+@keyframes slam { 0% { opacity: 0; transform: scale(2.6) rotate(8deg); } 22% { opacity: 1; transform: scale(1) rotate(-12deg); }
+  80% { opacity: 1; transform: scale(1) rotate(-12deg); } 100% { opacity: 0; transform: scale(.9) rotate(-12deg); } }
+.confetti { position: fixed; inset: 0; z-index: 1300; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 15px; border-radius: 2px; animation: fall linear both; }
+@keyframes fall { to { transform: translate3d(30px, 110vh, 0) rotate(720deg); } }

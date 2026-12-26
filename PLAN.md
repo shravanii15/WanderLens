@@ -46,6 +46,9 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     Re-plan button for a changed forecast. Indian holidays from the Supreme Court of India 2027
     calendar; New York marathon, tipping and tax from the organiser and NYC Tourism.
 
+16. **Fun layer** (25 Dec 2026): passport stamps on the day card, sounds made on the phone, the
+    phone's own voice, confetti, and "Play my day" flying the map between stops.
+
 ## 3. Stack
 
 | Layer | Choice |

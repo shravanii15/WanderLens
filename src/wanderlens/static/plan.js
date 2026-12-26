@@ -12,6 +12,7 @@ function setTrip(out, { tripId = null, shared = false, dirty = false } = {}) {
   Object.assign(state, { trip: out.trip, plan: out.plan, hotel: out.hotel ?? state.hotel, tripId, shared, dirty });
   focusDay = 0;
   editing = false;
+  stopPlaying();
   persist();
 }
 
@@ -320,6 +321,7 @@ $("make").onclick = (e) => busy(e.target, makePlan);
 $("save").onclick = (e) => busy(e.target, async () => { await saveTrip(); status("Trip saved."); });
 $("share").onclick = (e) => busy(e.target, shareTrip);
 $("calendar").onclick = exportCalendar;
+$("play-day").onclick = () => playDay(focusDay ?? 0);
 $("replan").onclick = (e) => busy(e.target, replan);
 $("edit").onclick = () => { editing = !editing; renderPlan(); };
 $("start-new").onclick = () => show("new");

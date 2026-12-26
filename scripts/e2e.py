@@ -3,6 +3,7 @@
 Run the server first, then: python scripts/e2e.py http://127.0.0.1:8765
 """
 
+import base64
 import sys
 from pathlib import Path
 
@@ -67,10 +68,29 @@ with sync_playwright() as p:
     page.screenshot(path=OUT / "plan.png")
     page.screenshot(path=OUT / "full.png", full_page=True)
 
+    page.click("#play-day")
+    page.wait_for_selector("#player")
+    page.wait_for_function("document.querySelector('#player p')?.textContent.includes('First')", timeout=60_000)
+    page.wait_for_timeout(2500)
+    page.screenshot(path=OUT / "playing.png")
+    page.click("#player >> text=Stop")
+    page.wait_for_selector("#player", state="detached")
+    print("play my day: ok")
+
     page.click("button.ticket >> nth=0")
     page.wait_for_selector("#sheet img.ticket-image")
     page.wait_for_timeout(500)
     page.locator("#sheet img.ticket-image").screenshot(path=OUT / "ticket.png")
+    page.click("#sheet .stamp-button >> nth=0")
+    page.wait_for_selector("#sheet .stamp-button.on")
+    page.wait_for_selector(".slam")
+    page.wait_for_timeout(400)
+    page.screenshot(path=OUT / "slam.png")
+    page.click("#sheet .stamp-button >> nth=1")
+    page.wait_for_function("document.querySelectorAll('#sheet .stamp-button.on').length === 2")
+    page.wait_for_timeout(1500)
+    card = page.get_attribute("#sheet img.ticket-image", "src")
+    (OUT / "stamped.png").write_bytes(base64.b64decode(card.split(",")[1]))
     page.click("#sheet >> text=Close")
     page.once("dialog", lambda d: d.accept())
     page.click("#replan")

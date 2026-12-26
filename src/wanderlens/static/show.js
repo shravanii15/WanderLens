@@ -1,0 +1,138 @@
+"use strict";
+// The fun layer: sounds made on the phone, the phone's own voice, confetti and "Play my day".
+// Nothing is downloaded and nothing is sent anywhere.
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let muted = false;
+try { muted = localStorage.getItem("wanderlens-muted") === "1"; } catch { /* private mode */ }
+let audio;
+
+// Call from a tap: iPhones only allow sound that a touch started.
+function sound(kind) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (muted || !Context) return;
+  audio ??= new Context();
+  audio.resume();
+  const tone = (from, to, start, length, volume, type = "sine") => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    const at = audio.currentTime + start;
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(at);
+    osc.stop(at + length);
+  };
+  if (kind === "stamp") {
+    tone(180, 40, 0, 0.22, 0.7);
+    tone(900, 120, 0, 0.06, 0.18, "square");
+  } else if (kind === "fanfare") {
+    [523, 659, 784, 1047].forEach((note, i) => tone(note, note, i * 0.12, i === 3 ? 0.6 : 0.18, 0.25, "triangle"));
+  } else {
+    tone(320, 720, 0, 0.3, 0.12);
+  }
+}
+
+// Speaks a line and resolves when it is done. A timer covers browsers that never say so.
+function say(text) {
+  return new Promise((done) => {
+    const wait = 900 + text.length * 70;
+    if (muted || !window.speechSynthesis) return setTimeout(done, wait);
+    const line = new SpeechSynthesisUtterance(text);
+    line.rate = 1.02;
+    const timer = setTimeout(done, wait + 3000);
+    line.onend = line.onerror = () => { clearTimeout(timer); done(); };
+    speechSynthesis.speak(line);
+  });
+}
+
+function confetti() {
+  if (calm()) return;
+  const colours = ["#c96f55", "#54295a", "#f2b84b", "#2f7d6d", "#e8798f"];
+  const box = el("div", { className: "confetti", ariaHidden: "true" });
+  for (let i = 0; i < 90; i++) {
+    const piece = el("i");
+    Object.assign(piece.style, {
+      left: `${Math.random() * 100}%`, background: colours[i % colours.length],
+      animationDelay: `${Math.random() * 0.5}s`, animationDuration: `${1.8 + Math.random() * 1.4}s`,
+    });
+    box.append(piece);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 4000);
+}
+
+// The stamp comes down on the whole screen.
+function slam(top, bottom) {
+  const mark = el("div", { className: "slam", ariaHidden: "true" }, el("b", { textContent: top }), el("span", { textContent: bottom }));
+  document.body.append(mark);
+  setTimeout(() => mark.remove(), 1300);
+}
+
+function celebrate(stopName, complete) {
+  sound("stamp");
+  slam("BEEN HERE", "✓");
+  window.speechSynthesis?.cancel();
+  say(`Stamped. ${stopName}.`);
+  if (!complete) return;
+  setTimeout(() => {
+    sound("fanfare");
+    confetti();
+    slam("DAY", "COMPLETE");
+    say("Day complete. Well done, explorer!");
+  }, 900);
+}
+
+let playing = 0; // a new run or "Stop" ends the one before
+
+function stopPlaying() {
+  playing++;
+  window.speechSynthesis?.cancel();
+  $("player")?.remove();
+}
+
+async function playDay(d) {
+  const day = state.plan.days[d];
+  if (!day.stops.length) return status("Nothing planned on this day.");
+  stopPlaying();
+  const run = playing;
+  sound("whoosh");
+
+  const caption = el("p");
+  const voice = el("button", { className: "ghost", textContent: muted ? "Sound off" : "Sound on" });
+  voice.onclick = () => {
+    muted = !muted;
+    try { localStorage.setItem("wanderlens-muted", muted ? "1" : "0"); } catch { /* private mode */ }
+    if (muted) window.speechSynthesis?.cancel();
+    voice.textContent = muted ? "Sound off" : "Sound on";
+  };
+  const stop = el("button", { className: "ghost", textContent: "Stop" });
+  stop.onclick = () => { stopPlaying(); renderPlan(); };
+  document.body.append(el("div", { id: "player", role: "status" }, caption, el("div", {}, voice, stop)));
+  $("map").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+
+  const tell = async (text) => {
+    if (run !== playing) return;
+    caption.textContent = text;
+    await say(text);
+  };
+  const about = season.days.find((s) => s.date === day.date);
+  const weather = about?.high == null ? "" :
+    ` ${about.kind === "forecast" ? "The forecast is" : "It is usually about"} ${Math.round(about.high * 9 / 5 + 32)} degrees Fahrenheit.`;
+  await tell(`Day ${d + 1} in ${state.trip.city || "your city"}. ${plural(day.stops.length, "stop")}.${weather}`);
+  for (const event of about?.events ?? []) await tell(`Heads up: ${event.name}.`);
+
+  for (const [n, item] of day.stops.entries()) {
+    if (run !== playing) return;
+    if (map) map[calm() ? "setView" : "flyTo"]([item.place.lat, item.place.lon], 16, { duration: 1.8 });
+    sound("whoosh");
+    const travel = !item.travel_mode ? "" : ` About ${item.travel_minutes} minutes ${item.travel_mode === "walk" ? "on foot" : "by transit"}.`;
+    await tell(`${n === 0 ? "First" : "Next"}, at ${item.arrive}, ${item.place.name}.${travel}`);
+  }
+  await tell("That is your day. Collect your stamps, and have fun!");
+  if (run !== playing) return;
+  stopPlaying();
+  renderPlan();
+}
