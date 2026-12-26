@@ -5,13 +5,15 @@ reach the project, credit shown, and fewer than 720 route requests a day.
 """
 
 import datetime as dt
+import itertools
+import math
 import time
 from zoneinfo import ZoneInfo
 
 import httpx
 from pydantic import BaseModel
 
-from wanderlens.fares import Point, airport, in_nyc
+from wanderlens.fares import Point, airport, in_nyc, straight_km
 
 BASE_URL = "https://api.transitous.org"
 USER_AGENT = "WanderLens/0.1 (https://github.com/shravanii15/WanderLens)"
@@ -61,6 +63,83 @@ def nearest_weekday(day: dt.date, today: dt.date) -> dt.date:
     return today + dt.timedelta(days=(day.weekday() - today.weekday()) % 7)
 
 
+class Turn(BaseModel):
+    at: tuple[float, float]
+    direction: str
+
+
+class Walk(BaseModel):
+    points: list[tuple[float, float]]
+    metres: int
+    minutes: int
+    turns: list[Turn]
+
+
+def decode_line(encoded: str, precision: int) -> list[tuple[float, float]]:
+    """Google's encoded polyline format, which the service uses for route shapes."""
+    points, index, position = [], 0, [0, 0]
+    while index < len(encoded):
+        for axis in (0, 1):
+            shift = value = 0
+            while True:
+                byte = ord(encoded[index]) - 63
+                index += 1
+                value |= (byte & 0x1F) << shift
+                shift += 5
+                if byte < 0x20:
+                    break
+            position[axis] += ~(value >> 1) if value & 1 else value >> 1
+        points.append((position[0] / 10**precision, position[1] / 10**precision))
+    return points
+
+
+def turns_in(points: list[tuple[float, float]], reach: float = 12) -> list[Turn]:
+    """Left and right turns read from the shape of the route.
+
+    The service marks almost every bend "continue", so its own directions are not used.
+    """
+    along = [0.0]
+    for a, b in itertools.pairwise(points):
+        along.append(along[-1] + straight_km(a, b) * 1000)
+
+    def heading(a, b) -> float:
+        east = (b[1] - a[1]) * math.cos(math.radians(a[0]))
+        return math.degrees(math.atan2(east, b[0] - a[0]))
+
+    found: list[tuple[float, float, int]] = []  # distance along, change, point
+    for i in range(1, len(points) - 1):
+        back = next((j for j in range(i - 1, -1, -1) if along[i] - along[j] >= reach), None)
+        ahead = next((j for j in range(i + 1, len(points)) if along[j] - along[i] >= reach), None)
+        if back is None or ahead is None:
+            continue
+        change = heading(points[i], points[ahead]) - heading(points[back], points[i])
+        change = (change + 180) % 360 - 180
+        if abs(change) < 50:
+            continue
+        # one corner spans several points: keep the sharpest
+        if found and along[i] - found[-1][0] < 2 * reach:
+            if abs(change) > abs(found[-1][1]):
+                found[-1] = (along[i], change, i)
+            continue
+        found.append((along[i], change, i))
+    return [Turn(at=points[i], direction="RIGHT" if c > 0 else "LEFT") for _, c, i in found]
+
+
+def read_walk(data: dict) -> Walk | None:
+    routes = data.get("direct") or []
+    if not routes:
+        return None
+    points, metres, seconds = [], 0.0, 0
+    for leg in routes[0]["legs"]:
+        shape = leg["legGeometry"]
+        points += decode_line(shape["points"], shape["precision"])
+        metres += leg.get("distance") or 0
+        seconds += leg["duration"]
+    return Walk(
+        points=points, metres=round(metres), minutes=round(seconds / 60), turns=turns_in(points)
+    )
+
+
 def read_journey(data: dict, zone: ZoneInfo) -> Journey | None:
     def clock(stamp: str) -> str:
         return dt.datetime.fromisoformat(stamp).astimezone(zone).strftime("%H:%M")
@@ -99,7 +178,7 @@ class TransitService:
         )
         self.daily_limit = daily_limit
         self._sent: list[float] = []
-        self._cache: dict[tuple, Journey | None] = {}
+        self._cache: dict[tuple, Journey | Walk | None] = {}
 
     async def journey(self, start: Point, end: Point, when: dt.datetime) -> Journey | None:
         zone = zone_for(start)
@@ -122,6 +201,32 @@ class TransitService:
         places = [f"{lat:.4f},{lon:.4f}" for lat, lon in (start, end)]
         stamp = local.astimezone(dt.UTC)
         key = (*places, stamp)
+        return await self._ask(
+            key,
+            {
+                "fromPlace": places[0],
+                "toPlace": places[1],
+                "time": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "numItineraries": 3,
+                # allow a longer walk to the first stop than the default 15 minutes
+                "maxPreTransitTime": 1800,
+                "maxPostTransitTime": 1800,
+            },
+            lambda data: read_journey(data, zone),
+        )
+
+    async def walk(self, start: Point, end: Point) -> Walk | None:
+        places = [f"{lat:.4f},{lon:.4f}" for lat, lon in (start, end)]
+        params = {
+            "fromPlace": places[0],
+            "toPlace": places[1],
+            "directModes": "WALK",
+            "transitModes": "",
+            "maxDirectTime": 5400,
+        }
+        return await self._ask(("walk", *places), params, read_walk)
+
+    async def _ask(self, key: tuple, params: dict, read):
         if key in self._cache:
             return self._cache[key]
         now = time.monotonic()
@@ -130,20 +235,9 @@ class TransitService:
             raise Unavailable("Today's free direction lookups are used up. Use Google Maps.")
         self._sent.append(now)
         try:
-            response = await self.client.get(
-                "/api/v1/plan",
-                params={
-                    "fromPlace": places[0],
-                    "toPlace": places[1],
-                    "time": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "numItineraries": 3,
-                    # allow a longer walk to the first stop than the default 15 minutes
-                    "maxPreTransitTime": 1800,
-                    "maxPostTransitTime": 1800,
-                },
-            )
+            response = await self.client.get("/api/v1/plan", params=params)
             response.raise_for_status()
-            found = read_journey(response.json(), zone)
+            found = read(response.json())
         except (httpx.HTTPError, KeyError, ValueError) as error:
             raise Unavailable("The direction service is not answering. Use Google Maps.") from error
         if len(self._cache) >= CACHE_LIMIT:

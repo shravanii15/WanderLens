@@ -56,6 +56,10 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     the app may use Transitous (open-source, non-commercial apps only; under 720 route requests
     a day, identified User-Agent, credit shown). Arrival plan from JFK, LGA or EWR to the hotel.
 
+19. **Walk with me** (approved 25 Dec 2026): own walking map with the person's moving position,
+    route and turns from Transitous, a chime on arrival, and a camera view with an arrow that
+    uses the compass. It points the way; it does not recognise what the camera sees.
+
 ## 3. Stack
 
 | Layer | Choice |

@@ -65,7 +65,7 @@ function stopCard(stop, d, n) {
   const body = el("div", { className: "stop-body" },
     el("span", { className: verified ? "badge ok" : "badge", textContent: stop.hours_note }));
   if (stop.warning) body.append(" ", el("span", { className: "badge warn", textContent: stop.warning }));
-  body.append(goButton(stop.place), el("small", { className: "links" }, link(stop.place.source_url, "source"),
+  body.append(walkButton(stop.place), goButton(stop.place), el("small", { className: "links" }, link(stop.place.source_url, "source"),
     ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
   const card = el("div", { className: "stop" }, photo, body);
   card.style.setProperty("--day", DAY_COLORS[d]);

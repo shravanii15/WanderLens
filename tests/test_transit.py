@@ -6,7 +6,13 @@ import httpx
 from fastapi.testclient import TestClient
 
 from wanderlens.api import create_app
-from wanderlens.transit import USER_AGENT, TransitService, nearest_weekday
+from wanderlens.transit import (
+    USER_AGENT,
+    TransitService,
+    decode_line,
+    nearest_weekday,
+    turns_in,
+)
 
 JFK, MIDTOWN = (40.6446, -73.7797), (40.758, -73.9855)
 
@@ -80,3 +86,38 @@ def test_a_far_date_falls_back_to_the_same_weekday():
     used = dt.date.fromisoformat(journey["timetable_of"])
     assert used == nearest_weekday(later, used - dt.timedelta(days=0))
     assert used.weekday() == later.weekday() and used < later
+
+
+# Google's published example of the encoding
+LINE = "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
+
+
+def test_route_lines_are_decoded():
+    assert decode_line(LINE, 5) == [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)]
+
+
+def test_walk_returns_the_line():
+    shape = {"points": LINE, "precision": 5}
+    data = {"direct": [{"legs": [{"legGeometry": shape, "distance": 420.4, "duration": 360}]}]}
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json=data)
+
+    out = client(handler).post("/api/walk", json={"start": JFK, "end": MIDTOWN}).json()["walk"]
+    assert seen[0].url.params["directModes"] == "WALK"
+    assert out["metres"] == 420 and out["minutes"] == 6 and len(out["points"]) == 3
+
+
+def test_turns_come_from_the_shape_of_the_route():
+    # north 100 m, then east 100 m, then north again
+    step = 0.0009
+    line = [
+        (40.0, -74.0),
+        (40.0 + step, -74.0),
+        (40.0 + step, -74.0 + step),
+        (40.0 + 2 * step, -74.0 + step),
+    ]
+    assert [t.direction for t in turns_in(line)] == ["RIGHT", "LEFT"]
+    assert turns_in([(40.0, -74.0), (40.0 + step, -74.0), (40.0 + 2 * step, -74.0)]) == []

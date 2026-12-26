@@ -189,5 +189,40 @@ with sync_playwright() as p:
     helper.wait_for_selector("#sheet .way", timeout=60_000)
     helper.screenshot(path=OUT / "get-there.png")
     print("get there:", helper.inner_text("#results").replace("\n", " | ")[:700])
+    # walk with me: stand a few blocks away, then arrive
+    walker = browser.new_context(
+        **p.devices["iPhone 13"],
+        geolocation={"latitude": 40.758, "longitude": -73.9855},
+        permissions=["geolocation"],
+    )
+    on_foot = walker.new_page()
+    on_foot.on("pageerror", lambda e: errors.append(str(e)))
+    on_foot.goto(BASE)
+    on_foot.wait_for_timeout(1500)
+    on_foot.evaluate(
+        "() => walkWith({ name: 'MoMA', lat: 40.7614, lon: -73.9776, place_id: 'N1', wikidata: 'Q188740' })"
+    )
+    on_foot.wait_for_selector("#walk .walk-dot")
+    on_foot.wait_for_selector("#walk path.walk-route", timeout=60_000)
+    on_foot.wait_for_timeout(2500)
+    on_foot.screenshot(path=OUT / "walk.png")
+    print("walking:", on_foot.inner_text("#walk .walk-bar").replace("\n", " | "))
+    on_foot.click("#walk >> text=Camera")
+    on_foot.wait_for_selector("#walk.lens")
+    on_foot.evaluate(
+        "() => { const e = new Event('deviceorientation'); "
+        "Object.defineProperty(e, 'webkitCompassHeading', { value: 0 }); dispatchEvent(e); }"
+    )
+    on_foot.wait_for_timeout(600)
+    on_foot.screenshot(path=OUT / "lens.png")
+    print("lens:", on_foot.inner_text("#walk").replace("\n", " | "))
+    walker.set_geolocation({"latitude": 40.76139, "longitude": -73.97761})
+    on_foot.wait_for_selector("#walk .arrival")
+    on_foot.wait_for_timeout(4500)  # photo in, confetti gone
+    print("arrived:", on_foot.inner_text("#walk .arrival").replace("\n", " | "))
+    on_foot.screenshot(path=OUT / "arrived.png")
+    on_foot.click("#walk >> text=Done")
+    on_foot.wait_for_selector("#walk", state="detached")
+    print("walk: ok")
     print("page errors:", errors)
     browser.close()

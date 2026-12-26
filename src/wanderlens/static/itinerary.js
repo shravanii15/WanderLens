@@ -123,7 +123,7 @@ function lineView(line, date) {
   if (line.kind === "move") {
     return el("div", { className: `tl tl-move${line.now ? " now" : ""}` }, el("i", { textContent: line.icon }),
       el("div", {}, el("small", {}, el("time", { textContent: line.time }), ` ${line.title}`), chips,
-        ...(line.walk ? [action] : [stepsButton(line.from, line.to, `${date}T${line.time}`), action])));
+        ...(line.walk ? [walkButton(line.to), action] : [stepsButton(line.from, line.to, `${date}T${line.time}`), action])));
   }
   return el("div", { className: `tl tl-${line.kind}${line.now ? " now" : ""}` }, el("i", { textContent: line.icon }),
     el("div", { className: "tl-card" }, ...(line.place ? [cover(line.place)] : []),

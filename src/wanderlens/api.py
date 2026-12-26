@@ -21,7 +21,7 @@ from wanderlens.places import Place, PlaceService
 from wanderlens.planner import Plan, build_plan, schedule
 from wanderlens.roads import RoadService
 from wanderlens.season import SeasonDay, WeatherService
-from wanderlens.transit import Journey, TransitService, Unavailable
+from wanderlens.transit import Journey, TransitService, Unavailable, Walk
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger(__name__)
@@ -68,6 +68,15 @@ class SeasonIn(BaseModel):
 
 class TransitOut(BaseModel):
     journey: Journey | None
+
+
+class WalkIn(BaseModel):
+    start: tuple[Latitude, Longitude]
+    end: tuple[Latitude, Longitude]
+
+
+class WalkOut(BaseModel):
+    walk: Walk | None
 
 
 class PlanIn(BaseModel):
@@ -172,7 +181,8 @@ def create_app(
             # searches and routes reach shared free services, so they get a tighter limit
             bucket, limit = (
                 ("search", 60)
-                if path in ("/api/places/search", "/api/route", "/api/season", "/api/transit")
+                if path
+                in ("/api/places/search", "/api/route", "/api/season", "/api/transit", "/api/walk")
                 else ("api", 180)
             )
             if not limiter.allow(f"{bucket}:{client}", limit):
@@ -247,6 +257,14 @@ def create_app(
         except Unavailable as error:
             raise HTTPException(502, str(error)) from error
         return TransitOut(journey=found)
+
+    @app.post("/api/walk", response_model=WalkOut)
+    async def walking(body: WalkIn):
+        try:
+            found = await transit_service.walk(body.start, body.end)
+        except Unavailable as error:
+            raise HTTPException(502, str(error)) from error
+        return WalkOut(walk=found)
 
     @app.get("/api/config")
     async def config():
