@@ -551,3 +551,9 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 .google { display: flex; justify-content: center; }
 .danger { color: #b3261e; }
 .elsewhere { display: block; text-align: center; }
+#pop { overflow: hidden; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+#pop::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #f08a5d, #c0497a, #54295a); transform-origin: left; animation: drain 6s linear forwards; }
+#pop i { animation: wiggle .6s .35s ease both; }
+@keyframes drain { to { transform: scaleX(0); } }
+@keyframes wiggle { 25% { transform: rotate(-14deg) scale(1.15); } 55% { transform: rotate(10deg); } 80% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { #pop i, #pop::after { animation: none; } }

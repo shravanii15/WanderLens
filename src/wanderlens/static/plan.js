@@ -322,7 +322,7 @@ async function start() {
 }
 
 $("make").onclick = (e) => busy(e.target, makePlan);
-$("save").onclick = (e) => busy(e.target, async () => { await saveTrip(); status("Trip saved."); });
+$("save").onclick = (e) => busy(e.target, async () => { await saveTrip(); notify("✅", "Trip saved", "You will find it under Trips.", () => show("trips")); });
 $("share").onclick = (e) => busy(e.target, shareTrip);
 $("calendar").onclick = exportCalendar;
 $("written").onclick = () => showItinerary();

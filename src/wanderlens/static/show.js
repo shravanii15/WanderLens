@@ -31,6 +31,14 @@ function sound(kind) {
   } else if (kind === "ding") {
     tone(988, 988, 0, 0.14, 0.22);
     tone(1319, 1319, 0.11, 0.45, 0.2);
+  } else if (kind === "tap") {
+    // a tiny soft click, like a fingernail on glass
+    tone(1500, 900, 0, 0.035, 0.07);
+  } else if (kind === "tab") {
+    tone(620, 930, 0, 0.07, 0.09);
+  } else if (kind === "pop") {
+    tone(520, 880, 0, 0.09, 0.2, "triangle");
+    tone(1175, 1175, 0.08, 0.3, 0.14);
   } else if (kind === "ring") {
     // the warble of a phone: two notes swapping quickly, two bursts
     for (const burst of [0, 0.6]) {
@@ -43,6 +51,23 @@ function sound(kind) {
   }
 }
 
+// Every button answers when you touch it. Quiet on the call screen, and off with sounds off.
+document.addEventListener("click", (event) => {
+  const hit = event.target.closest?.("button, summary, a.go, a.sos");
+  if (!hit || !event.isTrusted || hit.closest("#call")) return;
+  sound(hit.closest("nav") ? "tab" : "tap");
+}, true);
+
+// True the first time today, so a reminder never nags.
+function firstToday(key) {
+  const today = new Date().toDateString();
+  try {
+    if (localStorage.getItem(`wanderlens-told-${key}`) === today) return false;
+    localStorage.setItem(`wanderlens-told-${key}`, today);
+    return true;
+  } catch { return false; }
+}
+
 // A pop-up with a chime that drops from the top. Tapping it does what it offers.
 let popTimer;
 function notify(mark, title, text, action) {
@@ -52,7 +77,7 @@ function notify(mark, title, text, action) {
   node.setAttribute("aria-live", "polite");
   node.onclick = () => { node.remove(); action?.(); };
   document.body.append(node);
-  sound("ding");
+  sound("pop");
   navigator.vibrate?.(60);
   popTimer = setTimeout(() => node.remove(), 6000);
 }

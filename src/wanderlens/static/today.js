@@ -111,6 +111,9 @@ async function todayWeather(city, at = CENTRES[city]) {
     $("today-weather").hidden = false;
     // it rains or snows on the picture only when the forecast says it will outside
     $("today-hero").dataset.sky = !day.wet ? "" : day.high <= 2 ? "snow" : "rain";
+    if (day.wet && !$("pop") && firstToday("wet")) {
+      notify(day.high <= 2 ? "❄️" : "☔", day.high <= 2 ? "Snow likely today" : "Rain likely today", "Take an umbrella. Forecast by Open-Meteo.");
+    }
   } catch {
     weatherFor = ""; // ask again next time
   }
@@ -133,6 +136,9 @@ function tripCountdown() {
   const days = start ? Math.round((new Date(`${start}T00:00`) - new Date().setHours(0, 0, 0, 0)) / 86400000) : -1;
   $("today-trip").hidden = days < 0 || days > 60;
   const city = state.trip?.city || "your city";
+  if (days >= 0 && days <= 3 && state.plan && !$("pop") && firstToday("trip")) {
+    notify("🧳", days === 0 ? `${city} starts today!` : `${city} in ${days} ${days === 1 ? "day" : "days"}`, "Tap to look over your plan.", () => show("plan"));
+  }
   $("today-trip").textContent = days === 0 ? `🧳 Your ${city} trip starts today!` : `🧳 ${city} in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
