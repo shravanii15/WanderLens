@@ -242,3 +242,10 @@ button.go { width: 100%; }
 .confetti { position: fixed; inset: 0; z-index: 1300; overflow: hidden; pointer-events: none; }
 .confetti i { position: absolute; top: -20px; width: 9px; height: 15px; border-radius: 2px; animation: fall linear both; }
 @keyframes fall { to { transform: translate3d(30px, 110vh, 0) rotate(720deg); } }
+
+/* written itinerary */
+.written { padding: 8px 0; border-top: 1px solid var(--line); }
+.written .heads { font-weight: 600; }
+.line { display: grid; grid-template-columns: 3.6rem 1fr; gap: 10px; padding: 10px 0; }
+.line time { font-weight: 700; font-variant-numeric: tabular-nums; color: #a8432a; }
+.line p { margin: 3px 0 0; color: var(--muted); font-size: .9rem; }

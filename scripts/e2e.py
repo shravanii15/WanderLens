@@ -52,6 +52,10 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     page.screenshot(path=OUT / "step3.png")
 
+    page.click("summary >> text=Add your hotel")
+    page.fill("#hotel", "Hilton Garden Inn Staten Island")
+    page.click("#hotel-find")
+    page.click("#hotel-result button.result >> nth=0", timeout=60_000)
     page.click("#make")
     page.wait_for_selector("#work .route")
     page.wait_for_timeout(600)
@@ -68,6 +72,13 @@ with sync_playwright() as p:
     page.screenshot(path=OUT / "plan.png")
     page.screenshot(path=OUT / "full.png", full_page=True)
 
+    page.click("#written")
+    page.wait_for_selector("#sheet .written .line")
+    print("itinerary:", page.inner_text("#sheet .written >> nth=0").replace("\n", " | ")[:500])
+    page.wait_for_timeout(900)
+    page.screenshot(path=OUT / "written.png")
+    (OUT / "written.txt").write_text(page.inner_text("#results"), encoding="utf-8")
+    page.click("#sheet >> text=Close")
     page.click("#play-day")
     page.wait_for_selector("#player")
     page.wait_for_function(

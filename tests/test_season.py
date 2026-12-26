@@ -64,3 +64,11 @@ def test_outdoor_places_avoid_the_wet_day():
     for wet_day in (0, 1):
         plan = build_plan(places, dt.date(2027, 1, 4), 2, seconds=1, wet=frozenset({wet_day}))
         assert [s.place.category for s in plan.days[wet_day].stops] == ["museum"]
+
+
+def test_a_far_hotel_does_not_empty_a_day():
+    hotel = Place(place_id="N99", name="Far hotel", address="", lat=40.60, lon=-74.17,
+                  category="hotel", source_url="https://www.openstreetmap.org/")  # fmt: skip
+    places = [place(n, "museum") for n in range(1, 7)]
+    plan = build_plan(places, dt.date(2027, 1, 4), 3, hotel=hotel, seconds=1)
+    assert [len(day.stops) for day in plan.days] == [2, 2, 2]

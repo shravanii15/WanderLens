@@ -76,7 +76,8 @@ def travel(a: tuple[float, float], b: tuple[float, float]) -> tuple[int, str]:
     km = 2 * 6371 * math.asin(math.sqrt(h)) * 1.3
     if km <= 1.6:
         return math.ceil(km / 4.8 * 60), "walk"
-    return math.ceil(8 + km / 16 * 60), "transit or taxi"
+    # long trips use express lines and trains, so only the first part moves at city speed
+    return math.ceil(8 + min(km, 8) / 16 * 60 + max(km - 8, 0) / 30 * 60), "transit or taxi"
 
 
 def open_windows(hours: str | None, date: dt.date) -> list[tuple[int, int]] | None:
@@ -188,8 +189,11 @@ def build_plan(
     )
     stop_count = routing.GetDimensionOrDie("Stops")
     share = math.ceil(len(places) / days)
+    # a far-off hotel makes every extra day out look costly, so crowding has to cost as much
+    round_trips = [leg(0, n)[0] + leg(n, 0)[0] for n in range(1, len(nodes))]
+    crowded = CROWDED_DAY_PENALTY + (sum(round_trips) // len(round_trips) if round_trips else 0)
     for d in range(days):
-        stop_count.SetCumulVarSoftUpperBound(routing.End(d), share, CROWDED_DAY_PENALTY)
+        stop_count.SetCumulVarSoftUpperBound(routing.End(d), share, crowded)
 
     copies: dict[int, list[int]] = {}
     for n, node in enumerate(nodes[1:], start=1):

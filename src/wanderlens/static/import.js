@@ -163,6 +163,28 @@ function renderChoices() {
   }));
 }
 
+// Names of whole areas. A hotel has to be a building or a street address.
+const AREAS = new Set(["administrative", "borough", "city", "city_district", "county", "island", "municipality",
+  "neighbourhood", "postcode", "quarter", "state", "suburb", "town", "village"]);
+
+// The person picks from what OpenStreetMap found; the first result is never assumed.
+async function chooseHotel(text, box, done) {
+  const query = text.trim();
+  if (query.length < 2) throw new Error("Type your hotel's name or street address.");
+  const found = await api("POST", "/api/places/search", { query, city: $("city").value });
+  const options = found.filter((place) => !AREAS.has(place.category));
+  if (!options.length) {
+    throw new Error(found.length ? "That is a whole area. Type the hotel's name or street address."
+      : "Hotel not found. Try its street address.");
+  }
+  box.replaceChildren(el("p", { className: "hint", textContent: "Which one is yours?" }), ...options.map((place) => {
+    const pick = el("button", { className: "ghost result" }, el("strong", { textContent: place.name }),
+      el("small", { textContent: place.address }));
+    pick.onclick = () => { state.hotel = place; done(); };
+    return pick;
+  }));
+}
+
 function renderHotel() {
   const hotel = state.hotel;
   if (!hotel) return $("hotel-result").replaceChildren();
@@ -183,14 +205,7 @@ $("add").onclick = () => { addMentions([$("manual").value]); $("manual").value =
 $("manual").onkeydown = (e) => { if (e.key === "Enter") $("add").click(); };
 $("find").onclick = (e) => busy(e.target, findPlaces);
 $("hotel-find").onclick = (e) => busy(e.target, async () => {
-  const query = $("hotel").value.trim();
-  if (query.length < 2) throw new Error("Type a hotel name or address first.");
-  const options = await api("POST", "/api/places/search", { query, city: $("city").value });
-  if (!options.length) throw new Error("Hotel not found. Try its street address.");
-  state.hotel = options[0];
-  renderHotel();
-  persist();
-  status("Hotel set. Check the address shown.");
+  await chooseHotel($("hotel").value, $("hotel-result"), () => { renderHotel(); persist(); status("Hotel set."); });
 });
 for (const id of TRIP_FIELDS) $(id).onchange = persist;
 $("city").onchange = () => { renderChoices(); renderMentions(); persist(); applyTheme(); };

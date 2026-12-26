@@ -49,6 +49,9 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
 16. **Fun layer** (25 Dec 2026): passport stamps on the day card, sounds made on the phone, the
     phone's own voice, confetti, and "Play my day" flying the map between stops.
 
+17. **Written itinerary** (25 Dec 2026): each day in words, hotel to hotel, with leave times,
+    meals, weather and clothing. The hotel is now picked from a list and whole areas are refused.
+
 ## 3. Stack
 
 | Layer | Choice |

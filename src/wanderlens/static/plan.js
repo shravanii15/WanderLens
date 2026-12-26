@@ -321,6 +321,7 @@ $("make").onclick = (e) => busy(e.target, makePlan);
 $("save").onclick = (e) => busy(e.target, async () => { await saveTrip(); status("Trip saved."); });
 $("share").onclick = (e) => busy(e.target, shareTrip);
 $("calendar").onclick = exportCalendar;
+$("written").onclick = () => showItinerary();
 $("play-day").onclick = () => playDay(focusDay ?? 0);
 $("replan").onclick = (e) => busy(e.target, replan);
 $("edit").onclick = () => { editing = !editing; renderPlan(); };

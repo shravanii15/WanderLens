@@ -92,16 +92,13 @@ function renderHotelHelp() {
   }
   const input = el("input", { placeholder: "Hotel name or address", ariaLabel: "Hotel name or address" });
   const save = el("button", { className: "ghost", textContent: "Save my hotel" });
-  save.onclick = () => busy(save, async () => {
-    if (input.value.trim().length < 2) throw new Error("Type your hotel's name or address.");
-    const options = await api("POST", "/api/places/search", { query: input.value.trim(), city: $("city").value });
-    if (!options.length) throw new Error("Not found. Try the street address.");
-    state.hotel = options[0];
+  const choices = el("div");
+  save.onclick = () => busy(save, () => chooseHotel(input.value, choices, () => {
     persist();
     renderHotel();
     renderHotelHelp();
-  });
-  box.replaceChildren(input, save);
+  }));
+  box.replaceChildren(input, save, choices);
 }
 
 const readJson = async (path) => (await fetch(path)).json();
