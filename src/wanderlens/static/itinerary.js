@@ -39,8 +39,9 @@ function travelStep(from, to, leaving, weekday, newYork) {
   const how = leg.walk ? `walk about ${total} min` : `about ${total} min by public transport${newYork ? ", $3" : ""}`;
   const ferry = newYork && onIsland(from) !== onIsland(to)
     ? " The Staten Island Ferry is free and runs between St. George and Whitehall in Manhattan." : "";
+  const chips = [`${total} min`, leg.walk ? "Free" : newYork ? "$3" : "Fare not known", ...(ferry ? ["Includes free ferry"] : [])];
   return {
-    total, walk: leg.walk,
+    total, walk: leg.walk, chips, icon: leg.walk ? "🚶" : ferry ? "⛴️" : "🚇",
     text: `${how[0].toUpperCase()}${how.slice(1)}.${extra.why ? ` Includes ${extra.why}.` : ""}${ferry}`,
     url: `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: `${from.lat},${from.lon}`, destination: `${to.lat},${to.lon}`, travelmode: leg.walk ? "walking" : "transit" })}`,
   };
@@ -73,19 +74,20 @@ function writeDay(day, d) {
       if (free != null && leave < free) leave = free;
       // lunch goes between two stops, when the middle of the day falls there
       if (!lunched && free != null && free >= 690 && free < 900) {
-        lines.push({ time: hhmm(free), title: "Lunch", text: "About 45 minutes. Pick somewhere close by before moving on.", url: search("lunch", here), link: "Find lunch nearby" });
+        lines.push({ kind: "meal", icon: "🍜", time: hhmm(free), title: "Lunch", text: "About 45 minutes. Pick somewhere close by before moving on.", url: search("lunch", here), link: "Find lunch nearby" });
         free += 45;
         leave = Math.max(leave, free);
         lunched = true;
       }
       step = travelStep(here, stop.place, leave, weekday, newYork);
       rides += step.walk ? 0 : 1;
-      lines.push({ time: hhmm(leave), title: n === 0 ? `Leave ${here.name}` : `Go to ${stop.place.name}`, text: step.text, url: step.url, link: "Directions" });
+      lines.push({ time: hhmm(leave), title: n === 0 ? `Leave ${here.name}` : `Go to ${stop.place.name}`, kind: "move", icon: step.icon, chips: step.chips, text: step.text, url: step.url, link: "Directions" });
       free = leave + step.total;
     }
     const start = Math.max(arrive, free ?? arrive);
     const length = mins(stop.leave) - arrive + (arrive > mins(stop.leave) ? 1440 : 0);
     lines.push({
+      kind: "stop", place: stop.place, icon: EMOJI[stop.place.category] ?? "📍", chips: [`${length} min`, closing(stop.hours_note)],
       time: hhmm(start), title: stop.place.name,
       text: `Stay about ${length} min, until ${hhmm(start + length)}. ${streetAddress(stop.place)}, ${closing(stop.hours_note)}.${stop.warning ? ` Warning: ${stop.warning}.` : ""}`,
       url: stop.place.website || stop.place.source_url, link: stop.place.website ? "Website" : "Map entry",
@@ -94,14 +96,14 @@ function writeDay(day, d) {
     here = stop.place;
   }
   if (hotel && day.stops.length) {
-    if (free >= 1080) lines.push({ time: hhmm(free), title: "Dinner", text: "Eat before heading back.", url: search("dinner", here), link: "Find dinner nearby" });
+    if (free >= 1080) lines.push({ kind: "meal", icon: "🍽️", time: hhmm(free), title: "Dinner", text: "Eat before heading back.", url: search("dinner", here), link: "Find dinner nearby" });
     const leave = free >= 1080 ? free + 60 : free;
     const step = travelStep(here, hotel, leave, weekday, newYork);
     rides += step.walk ? 0 : 1;
-    lines.push({ time: hhmm(leave), title: `Head back to ${hotel.name}`, text: `${step.text} Back by about ${hhmm(leave + step.total)}.`, url: step.url, link: "Directions" });
+    lines.push({ kind: "move", icon: "🏨", chips: step.chips, time: hhmm(leave), title: `Head back to ${hotel.name}`, text: `${step.text} Back by about ${hhmm(leave + step.total)}.`, url: step.url, link: "Directions" });
   }
   return {
-    title: `Day ${d + 1}: ${dayName(day.date)}`, weather, heads, lines,
+    title: `Day ${d + 1}: ${dayName(day.date)}`, weather, heads, lines, about, number: d + 1, date: day.date,
     fares: newYork && rides ? `Public transport for the day: about $${rides * 3} for ${plural(rides, "ride")}.` : "",
   };
 }
@@ -110,6 +112,34 @@ function itineraryText(days) {
   return days.map((day) => [day.title, day.weather, ...day.heads,
     ...(day.lines.length ? day.lines.map((l) => `${l.time}  ${l.title}. ${l.text}`) : ["A free day."]), day.fares]
     .filter(Boolean).join("\n")).join("\n\n");
+}
+
+const sky = (about) => !about || about.high == null ? "🗓️" : (about.rain_chance ?? 0) >= 50 ? "🌧️" : about.high <= 8 ? "❄️" : about.high >= 28 ? "☀️" : "⛅";
+
+function lineView(line) {
+  const chips = el("div", { className: "chips-row" }, ...(line.chips ?? []).map((chip) => el("span", { textContent: chip })));
+  const action = link(line.url, line.link);
+  action.className = "act";
+  if (line.kind === "move") {
+    return el("div", { className: "tl tl-move" }, el("i", { textContent: line.icon }),
+      el("div", {}, el("small", {}, el("time", { textContent: line.time }), ` ${line.title}`), chips, action));
+  }
+  return el("div", { className: `tl tl-${line.kind}` }, el("i", { textContent: line.icon }),
+    el("div", { className: "tl-card" }, ...(line.place ? [cover(line.place)] : []),
+      el("div", { className: "tl-body" }, el("time", { textContent: line.time }), el("strong", { textContent: line.title }),
+        ...(line.kind === "stop" ? [chips, el("small", { textContent: streetAddress(line.place) })] : [el("small", { textContent: line.text })]), action)));
+}
+
+function dayView(day) {
+  const { about } = day;
+  const head = el("header", { className: "day-head" },
+    el("div", {}, el("small", { textContent: `DAY ${day.number}` }), el("h3", { textContent: dayName(day.date) }),
+      el("small", { textContent: about?.high == null ? "Weather not available" : `${about.kind === "forecast" ? "Forecast" : "Usual"} · ${clothing(about)}` })),
+    el("div", { className: "temp" }, el("span", { textContent: sky(about) }), el("strong", { textContent: about?.high == null ? "" : degrees(about.high) })));
+  return el("section", { className: "written" }, head,
+    ...day.heads.map((text) => el("p", { className: "heads", textContent: `⚠️ ${text}` })),
+    ...(day.lines.length ? day.lines.map(lineView) : [el("p", { className: "hint", textContent: "🛋️ Nothing planned. A free day." })]),
+    ...(day.fares ? [el("p", { className: "total", textContent: `💳 ${day.fares}` })] : []));
 }
 
 function showItinerary() {
@@ -126,12 +156,6 @@ function showItinerary() {
     el("p", { className: "hint", textContent: state.hotel
       ? "Times are estimates. There is no live traffic, so check directions before you leave."
       : "Add your hotel to start and end each day there. Times are estimates, with no live traffic." }),
-    ...days.map((day) => el("section", { className: "written" }, el("h3", { textContent: day.title }),
-      ...(day.weather ? [el("p", { textContent: day.weather })] : []),
-      ...day.heads.map((head) => el("p", { className: "heads", textContent: head })),
-      ...(day.lines.length ? day.lines.map((line) => el("div", { className: "line" }, el("time", { textContent: line.time }),
-        el("div", {}, el("strong", { textContent: line.title }), el("p", {}, `${line.text} `, link(line.url, line.link)))))
-        : [el("p", { textContent: "Nothing planned. A free day." })]),
-      ...(day.fares ? [el("p", { className: "hint", textContent: day.fares })] : []))),
+    ...days.map(dayView),
     share);
 }

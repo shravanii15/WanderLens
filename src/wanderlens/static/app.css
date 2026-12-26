@@ -243,9 +243,26 @@ button.go { width: 100%; }
 .confetti i { position: absolute; top: -20px; width: 9px; height: 15px; border-radius: 2px; animation: fall linear both; }
 @keyframes fall { to { transform: translate3d(30px, 110vh, 0) rotate(720deg); } }
 
-/* written itinerary */
-.written { padding: 8px 0; border-top: 1px solid var(--line); }
-.written .heads { font-weight: 600; }
-.line { display: grid; grid-template-columns: 3.6rem 1fr; gap: 10px; padding: 10px 0; }
-.line time { font-weight: 700; font-variant-numeric: tabular-nums; color: #a8432a; }
-.line p { margin: 3px 0 0; color: var(--muted); font-size: .9rem; }
+/* written itinerary: a timeline */
+.written { margin: 18px 0; }
+.day-head { display: flex; justify-content: space-between; gap: 12px; padding: 18px; border-radius: 22px; color: #fff; background: linear-gradient(120deg, #c96f55, #54295a); }
+.day-head h3 { margin: 2px 0 6px; color: #fff; }
+.day-head small { display: block; color: #fff; opacity: .95; }
+.temp { text-align: right; white-space: nowrap; }
+.temp span { display: block; font-size: 2.4rem; }
+.heads { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px; background: #fdf0d5; color: #5b4300; font-size: .85rem; }
+.tl { position: relative; display: grid; grid-template-columns: 42px 1fr; gap: 10px; padding-top: 14px; animation: rise .4s ease both; }
+.tl::before { content: ""; position: absolute; left: 20px; top: 0; bottom: 0; border-left: 2px dashed var(--line); }
+.tl > i { position: relative; width: 42px; height: 42px; display: grid; place-content: center; border-radius: 50%; background: var(--card); border: 2px solid var(--line); font-style: normal; font-size: 1.25rem; }
+.tl > div { min-width: 0; }
+.tl time { font-weight: 700; color: #a8432a; font-variant-numeric: tabular-nums; }
+.tl-card { overflow: hidden; border-radius: 20px; background: var(--card); box-shadow: 0 8px 24px rgb(60 40 30 / .12); }
+.tl-card .cover { margin: 0; aspect-ratio: 16 / 8; border-radius: 0; }
+.tl-body { padding: 12px 14px; }
+.tl-body strong { display: block; font-family: ui-serif, Georgia, serif; font-size: 1.3rem; }
+.tl-body small { display: block; color: var(--muted); }
+.tl-meal .tl-card { background: #fff4e8; color: #2a2420; box-shadow: none; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chips-row span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: .75rem; }
+a.act { display: inline-block; margin-top: 8px; font-weight: 700; font-size: .85rem; }
+.total { margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); font-size: .9rem; }
