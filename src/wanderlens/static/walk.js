@@ -133,20 +133,31 @@ async function walkWith(place) {
   const detail = el("small", { textContent: `To ${place.name}` });
   const eta = el("strong");
   const rest = el("small");
-  const lens = el("button", { textContent: "📷 Camera" });
-  const voice = el("button", { textContent: muted ? "🔇 Muted" : "🔊 Voice" });
-  const list = el("button", { textContent: "☰ Steps" });
-  const stop = el("button", { textContent: "End" });
+  const togo = el("small", { className: "walk-togo" });
+  // a round button with its name under it
+  const tool = (name, label, tint) => {
+    const node = el("button", { className: `tool ${tint}` }, el("i", {}, icon(name)), el("small", { textContent: label }));
+    node.rename = (text) => { node.lastChild.textContent = text; };
+    return node;
+  };
+  const lens = tool("photo", "Camera", "ink");
+  const voice = tool("sound", muted ? "Muted" : "Voice", "ink");
+  const list = tool("steps", "Steps", "ink");
+  voice.classList.toggle("off", muted);
+  const stop = el("button", { className: "walk-end", ariaLabel: "End walk" }, icon("close"));
   const back = el("button", { className: "walk-back", textContent: "◎ Back to me", hidden: true });
-  const chips = el("div", { className: "walk-chips" });
+  const chips = ALONG.map(([, label]) => tool(label === "Food" ? "food" : label === "Toilets" ? "toilet" : "pharmacy", label, label.toLowerCase()));
   const panel = el("div", { className: "walk-panel", hidden: true });
   const video = el("video", { autoplay: true, muted: true, playsInline: true });
   const arrow = el("div", { className: "walk-arrow", textContent: "➤" });
   const canvas = el("div", { className: "walk-map" });
   const box = el("div", { id: "walk" }, canvas, video, arrow,
     el("div", { className: "walk-top" }, arrowSign, el("div", {}, headline, detail)),
-    el("div", { className: "walk-bar" }, chips, back, el("div", { className: "walk-eta" }, eta, rest), panel,
-      el("div", { className: "walk-buttons" }, lens, voice, list, stop)));
+    el("div", { className: "walk-bar" }, back,
+      el("div", { className: "walk-head" }, cover(plannedStop(place)?.stop.place ?? place, place.name),
+        el("div", { className: "walk-eta" }, eta, rest), stop),
+      el("div", { className: "walk-track" }, el("b"), el("span", { textContent: "🚶" }), el("em", { textContent: "📍" })),
+      togo, panel, el("div", { className: "walk-dock" }, ...chips, lens, voice, list)));
   document.body.append(box);
   const me = { box, goal, place, points: null, turns: [], at: null, heading: null, asked: 0, arrived: false, following: false, turned: 0 };
   walker = me;
@@ -197,7 +208,8 @@ async function walkWith(place) {
     muted = !muted;
     try { localStorage.setItem("wanderlens-muted", muted ? "1" : "0"); } catch { /* private mode */ }
     if (muted) window.speechSynthesis?.cancel();
-    voice.textContent = muted ? "🔇 Muted" : "🔊 Voice";
+    voice.rename(muted ? "Muted" : "Voice");
+    voice.classList.toggle("off", muted);
   };
 
   // places from OpenStreetMap close to the line, nearest to it first
@@ -233,11 +245,11 @@ async function walkWith(place) {
   };
 
   let wanted = ""; // the chip switched on
-  for (const [icon, label, filter] of ALONG) {
-    const chip = el("button", { textContent: `${icon} ${label}` });
+  ALONG.forEach(([mark, label, filter], n) => {
+    const chip = chips[n];
     chip.onclick = async () => {
       wanted = wanted === label ? "" : label;
-      for (const other of chips.children) other.classList.toggle("on", other === chip && !!wanted);
+      for (const other of chips) other.classList.toggle("on", other === chip && !!wanted);
       me.map?.places([], showSpot);
       panel.hidden = true;
       if (!wanted || !me.points) return;
@@ -248,14 +260,13 @@ async function walkWith(place) {
         return status("The free map search is not answering. Try again in a moment.");
       }
       if (walker !== me || wanted !== label) return;
-      const spots = near.slice(0, 14).map((spot) => ({ ...spot, icon: label === "Food" ? foodIcon(spot.tags) : icon }));
+      const spots = near.slice(0, 14).map((spot) => ({ ...spot, icon: label === "Food" ? foodIcon(spot.tags) : mark }));
       if (!spots.length) return status(`No ${label.toLowerCase()} mapped along this route.`);
       me.map.places(spots, showSpot);
       dragged();
       me.map.overview(me.points);
     };
-    chips.append(chip);
-  }
+  });
 
   const draw = () => {
     if (!me.map || !me.at) return;
@@ -266,6 +277,7 @@ async function walkWith(place) {
     me.map.overview([me.at, ...points]);
     setTimeout(() => {
       if (walker !== me || me.arrived || !back.hidden) return;
+      nameStreets(); // the whole route is on screen now, so its street names are loaded
       me.following = true;
       follow(1400);
       setTimeout(() => { if (walker === me && me.points) { nameStreets(); update(); } }, 2500);
@@ -324,7 +336,10 @@ async function walkWith(place) {
     const minutes = Math.max(1, Math.round(left * (me.pace ?? 0.013)));
     eta.textContent = `${minutes} min`;
     const clock = new Date(Date.now() + minutes * 60000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    rest.textContent = `${far(left)} · there by ${clock}`;
+    rest.textContent = `to ${place.name} · arrive ${clock}`;
+    togo.textContent = `${far(left)} to go`;
+    // the little walker moves along as you do
+    if (me.far) box.style.setProperty("--done", Math.max(0, Math.min(1, 1 - left / me.far)));
     // each turn is spoken once on the way up and once at the corner
     if (turn && toTurn < 20 && !turn.said) {
       turn.said = turn.warned = true;
@@ -375,7 +390,7 @@ async function walkWith(place) {
 
   lens.onclick = async () => {
     if (box.classList.toggle("lens")) {
-      lens.textContent = "🗺️ Map";
+      lens.rename("Map");
       panel.hidden = true;
       try {
         me.stream ??= await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
@@ -384,7 +399,7 @@ async function walkWith(place) {
         status("Camera not available. The arrow still works.");
       }
     } else {
-      lens.textContent = "📷 Camera";
+      lens.rename("Camera");
       me.map?.resize();
       follow();
     }
