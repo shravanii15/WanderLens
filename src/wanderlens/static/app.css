@@ -113,7 +113,7 @@ details[open] summary { margin-bottom: 12px; }
 .badge { display: inline-block; font-size: .82rem; color: var(--muted); }
 .badge.ok { color: var(--ok); }
 .badge.warn { display: block; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); }
-a.go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 13px; border-radius: 999px;
+a.go, button.go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 13px; border-radius: 999px;
   font-weight: 600; text-decoration: none; background: var(--text); color: var(--bg); }
 .leg { color: var(--muted); font-size: .8rem; margin-left: 24px; padding: 14px 0 14px 18px; border-left: 1px solid var(--line); }
 .tools { display: flex; gap: 6px; margin-top: 12px; }
@@ -208,3 +208,12 @@ body.themed .chips.sticky { background: rgb(250 248 245 / .9); }
 .swatch span { padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / .88); }
 .swatch.on { outline: 3px solid var(--text); outline-offset: 1px; }
 .swatch.own { border-style: dashed; justify-content: center; align-items: center; }
+
+/* Get me there */
+.way { padding: 14px 0; border-top: 1px solid var(--line); }
+.way small { display: block; margin-top: 3px; color: var(--muted); }
+.way-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.price { font-family: ui-serif, Georgia, serif; font-size: 1.25rem; white-space: nowrap; }
+button.result { border-radius: 14px; text-align: left; }
+button.result small { display: block; font-weight: 400; color: var(--muted); }
+button.go { width: 100%; }

@@ -1,5 +1,4 @@
 {
   "US": { "number": "911", "source": "https://portal.311.nyc.gov/article/?kanumber=KA-03309" },
-  "UK": { "number": "999", "source": "https://www.gov.uk/guidance/999-and-112-the-uks-national-emergency-numbers" },
   "India": { "number": "112", "source": "https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=188727&reg=3&lang=2" }
 }

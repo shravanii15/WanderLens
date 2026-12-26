@@ -33,6 +33,10 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
 12. **Look and ideas:** logo, a photo feed of suggested places per city (names are a hand-picked list; ids and photos come from Wikidata and Wikimedia Commons), and a background the person chooses. API requests are rate limited.
 11. **Photos:** Wikimedia Commons, only for the item OpenStreetMap links to the place, with author and licence shown.
 
+13. **Get me there** (approved 25 Dec 2026): walk, transit and taxi with official New York fares,
+    built ahead of the phase 1 accuracy tests. Road distance from the OSRM demo server, with a
+    straight-line fallback. Mumbai and Delhi fares are next.
+
 ## 3. Stack
 
 | Layer | Choice |
@@ -100,8 +104,8 @@ Phases 2 to 4 follow the scope document unchanged.
 
 ## 7. Answers and status
 
-- Phone: iPhone. Users: mostly US, India and UK. First test city: New York.
-- UK users rule out free Gemini for them; no model is used so far.
+- Phone: iPhone. Users: US and India (UK dropped, approved 25 Dec 2026). First test city: New York.
+- No model is used so far.
 - Built: trip details, screenshot and caption import, place matching with sources, planner, map,
   reorder, saved trips (Postgres with row-level security), share links, calendar and Google Maps
   export, installable app, tests, CI.

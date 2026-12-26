@@ -1,7 +1,7 @@
 "use strict";
 // Help me now: emergency number, the nearest essentials, the way back, and a city card.
 
-const COUNTRY = { "new york": "US", chicago: "US", "san francisco": "US", london: "UK", mumbai: "India", delhi: "India" };
+const COUNTRY = { "new york": "US", chicago: "US", "san francisco": "US", mumbai: "India", delhi: "India" };
 const GUIDES = { "new york": "/static/guides/new-york.json" };
 const NEARBY = [
   ["toilet", "Toilet", '["amenity"="toilets"]'], ["pharmacy", "Pharmacy", '["amenity"="pharmacy"]'], ["cash", "Cash", '["amenity"="atm"]'],
@@ -88,7 +88,7 @@ function renderHotelHelp() {
   const box = $("home-result");
   if (state.hotel) {
     return box.replaceChildren(el("p", { className: "hint", textContent: state.hotel.address }),
-      button(directions(`${state.hotel.lat},${state.hotel.lon}`, "transit"), "Take me to my hotel"));
+      goButton(state.hotel, "Take me to my hotel"));
   }
   const input = el("input", { placeholder: "Hotel name or address", ariaLabel: "Hotel name or address" });
   const save = el("button", { className: "ghost", textContent: "Save my hotel" });

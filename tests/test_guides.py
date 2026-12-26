@@ -11,7 +11,6 @@ ALLOWED = {
     "www.newarkairport.com",
     "www.siferry.com",
     "www.ferry.nyc",
-    "www.gov.uk",
     "www.pib.gov.in",
 }
 
@@ -31,7 +30,6 @@ def test_emergency_numbers_have_sources():
     numbers = json.loads((GUIDES / "emergency.json").read_text(encoding="utf-8"))
     assert {k: v["number"] for k, v in numbers.items()} == {
         "US": "911",
-        "UK": "999",
         "India": "112",
     }
     assert all(trusted(v["source"]) for v in numbers.values())

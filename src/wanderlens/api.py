@@ -13,11 +13,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
+from wanderlens import fares
 from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only
 from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
 from wanderlens.planner import Plan, build_plan, schedule
+from wanderlens.roads import RoadService
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger(__name__)
@@ -35,6 +37,25 @@ class MentionsOut(BaseModel):
 class SearchIn(BaseModel):
     query: str = Field(min_length=2, max_length=120)
     city: str = Field(default="", max_length=80)
+
+
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class RouteIn(BaseModel):
+    start: tuple[Latitude, Longitude]
+    end: tuple[Latitude, Longitude]
+    # the traveller's own clock, because night and rush hour charges depend on it
+    when: dt.datetime
+
+
+class RouteOut(BaseModel):
+    city: str | None
+    km: float
+    from_roads: bool
+    checked: str
+    options: list[fares.Option]
 
 
 class PlanIn(BaseModel):
@@ -88,10 +109,15 @@ def open_store() -> TripStore | None:
         return None
 
 
-def create_app(places: PlaceService | None = None, store: TripStore | None = None) -> FastAPI:
+def create_app(
+    places: PlaceService | None = None,
+    store: TripStore | None = None,
+    roads: RoadService | None = None,
+) -> FastAPI:
     app = FastAPI(title="WanderLens")
     store = store or open_store()
     service = places or PlaceService(store=store)
+    road_service = roads or RoadService()
 
     def db() -> TripStore:
         if not store:
@@ -127,8 +153,10 @@ def create_app(places: PlaceService | None = None, store: TripStore | None = Non
         if path.startswith("/api/") and path != "/api/health":
             forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
             client = forwarded or (request.client.host if request.client else "unknown")
-            # place searches reach a shared free service, so they get a tighter limit
-            bucket, limit = ("search", 60) if path == "/api/places/search" else ("api", 180)
+            # searches and routes reach shared free services, so they get a tighter limit
+            bucket, limit = (
+                ("search", 60) if path in ("/api/places/search", "/api/route") else ("api", 180)
+            )
             if not limiter.allow(f"{bucket}:{client}", limit):
                 return JSONResponse(
                     {"detail": "Too many requests. Wait a minute and try again."},
@@ -171,6 +199,20 @@ def create_app(places: PlaceService | None = None, store: TripStore | None = Non
             body.days,
             body.pace,
             found.get(body.hotel_id),
+        )
+
+    @app.post("/api/route", response_model=RouteOut)
+    async def route(body: RouteIn):
+        km, minutes, from_roads = await road_service.drive(body.start, body.end)
+        city, found = fares.options(
+            body.start, body.end, km, minutes, body.when.hour, body.when.weekday()
+        )
+        return RouteOut(
+            city=city,
+            km=round(km, 1),
+            from_roads=from_roads,
+            checked=fares.CHECKED,
+            options=found,
         )
 
     @app.get("/api/config")
