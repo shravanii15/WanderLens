@@ -50,9 +50,18 @@ The free service sleeps after 15 minutes, so the first load can take about a min
 3. Each name is searched on OpenStreetMap; uncertain matches are left for you to choose.
 4. OR-Tools assigns places to days within opening hours.
 
+## Licence and credits
+
+Copyright (c) 2026 Shravani. Free software under the GNU Affero General Public License v3 or
+later (see `LICENSE`). If you run a changed version for others, you must publish your changes.
+
+- Public transport directions: [Transitous](https://transitous.org/sources/), non-commercial use.
+- Places and map data: (c) OpenStreetMap contributors (ODbL).
+- Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), non-commercial use.
+
 ## Limits
 
-- Travel times are estimated from straight-line distance, not real transit data.
+- Plan times are estimated from straight-line distance. Real transit steps are fetched on request.
 - Visit lengths are fixed guesses by category.
 - Some places have no opening hours on OpenStreetMap and are marked "not verified".
 - Saved trips belong to one browser. Clearing its data loses access; share links still work.
