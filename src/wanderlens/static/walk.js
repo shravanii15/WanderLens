@@ -100,6 +100,14 @@ const ALONG = [
 ];
 const ARROWS = { LEFT: "⬅️", RIGHT: "➡️" };
 
+// an icon that says what kind of food it is, from OpenStreetMap's own tags
+const CUISINE = [[/coffee|cafe/, "☕"], [/pizza|italian/, "🍕"], [/burger/, "🍔"], [/sushi|japanese/, "🍣"], [/ramen|noodle|chinese|thai/, "🍜"],
+  [/mexican|taco/, "🌮"], [/bagel/, "🥯"], [/indian/, "🍛"], [/ice_cream/, "🍨"], [/bakery|donut|dessert/, "🥐"]];
+const foodIcon = (tags = {}) => CUISINE.find(([kind]) => kind.test(`${tags.cuisine} ${tags.amenity}`))?.[1] ?? "🍽️";
+// sights with their own Wikidata entry, which is a fair sign they are worth a look
+const SIGHTS = '["wikidata"][~"^(tourism|historic|amenity|leisure)$"~"^(attraction|museum|gallery|viewpoint|artwork|memorial|monument|theatre|library|marketplace|place_of_worship|park|garden)$"]';
+const SIGHT_ICONS = { museum: "🖼️", gallery: "🎨", theatre: "🎭", library: "📚", marketplace: "🛍️", place_of_worship: "⛪", park: "🌳", garden: "🌷", viewpoint: "🌆" };
+
 // the spot this many metres along the route
 function pointAt(points, metresAlong) {
   let walked = 0;
@@ -176,7 +184,8 @@ async function walkWith(place) {
     const rows = me.turns.map((turn, i) => el("li", {}, el("span", { textContent: ARROWS[turn.direction] }),
       el("div", {}, turnText(turn), el("small", { textContent: `after ${far(turn.along - (me.turns[i - 1]?.along ?? 0))}` }))));
     rows.push(el("li", {}, el("span", { textContent: "📍" }), el("div", {}, `Arrive at ${place.name}`)));
-    panel.replaceChildren(el("ol", {}, ...rows));
+    panel.replaceChildren(el("ol", {}, ...rows),
+      link(directions(`${place.lat},${place.lon}`, "walking"), "Compare this route in Google Maps"));
   };
   list.onclick = () => {
     if (!me.points) return status("The route is not ready yet.");
@@ -189,6 +198,27 @@ async function walkWith(place) {
     try { localStorage.setItem("wanderlens-muted", muted ? "1" : "0"); } catch { /* private mode */ }
     if (muted) window.speechSynthesis?.cancel();
     voice.textContent = muted ? "🔇 Muted" : "🔊 Voice";
+  };
+
+  // places from OpenStreetMap close to the line, nearest to it first
+  const alongRoute = async (filter, within) => {
+    const total = me.marks.at(-1);
+    const elements = await overpass(filter, pointAt(me.points, total / 2), Math.min(1500, Math.round(total / 2) + 150));
+    return elements.map((item) => {
+      const tags = item.tags ?? {};
+      const spot = { tags, lat: item.lat ?? item.center?.lat, lon: item.lon ?? item.center?.lon,
+        name: tags["name:en"] ?? tags.name ?? (tags.amenity === "toilets" ? "Toilet" : undefined),
+        hours: tags.opening_hours, id: `${item.type[0].toUpperCase()}${item.id}`, source: `https://www.openstreetmap.org/${item.type}/${item.id}` };
+      return { ...spot, off: onRoute(me.points, [spot.lat, spot.lon]).off };
+    }).filter((spot) => spot.name && spot.off < within && gap([spot.lat, spot.lon], goal) > 40).sort((a, b) => a.off - b.off);
+  };
+  const showSights = async () => {
+    const spots = await alongRoute(SIGHTS, 130).catch(() => []);
+    if (walker !== me || !me.map) return;
+    // two pins on top of each other help nobody
+    const apart = spots.filter((spot, i) => !spots.slice(0, i).some((other) => gap([spot.lat, spot.lon], [other.lat, other.lon]) < 60));
+    me.map.places(apart.slice(0, 7).map((spot) => ({ ...spot, photo: spot.tags.wikidata,
+      icon: SIGHT_ICONS[spot.tags.amenity] ?? SIGHT_ICONS[spot.tags.tourism] ?? SIGHT_ICONS[spot.tags.leisure] ?? "🏛️" })), showSpot, "sights");
   };
 
   const showSpot = (spot) => {
@@ -211,18 +241,14 @@ async function walkWith(place) {
       me.map?.places([], showSpot);
       panel.hidden = true;
       if (!wanted || !me.points) return;
-      const total = me.marks.at(-1);
-      let elements;
+      let near;
       try {
-        elements = await overpass(filter, pointAt(me.points, total / 2), Math.min(1500, Math.round(total / 2) + 150));
+        near = await alongRoute(filter, 150);
       } catch {
         return status("The free map search is not answering. Try again in a moment.");
       }
       if (walker !== me || wanted !== label) return;
-      const spots = elements.map((item) => ({ icon, lat: item.lat ?? item.center?.lat, lon: item.lon ?? item.center?.lon,
-        name: item.tags?.name ?? label, hours: item.tags?.opening_hours, id: `${item.type[0].toUpperCase()}${item.id}`,
-        source: `https://www.openstreetmap.org/${item.type}/${item.id}` }))
-        .filter((spot) => onRoute(me.points, [spot.lat, spot.lon]).off < 150).slice(0, 25);
+      const spots = near.slice(0, 14).map((spot) => ({ ...spot, icon: label === "Food" ? foodIcon(spot.tags) : icon }));
       if (!spots.length) return status(`No ${label.toLowerCase()} mapped along this route.`);
       me.map.places(spots, showSpot);
       dragged();
@@ -262,6 +288,10 @@ async function walkWith(place) {
     if (walker !== me) return;
     draw();
     update();
+    if (me.points && !me.sights) {
+      me.sights = true;
+      showSights();
+    }
   };
 
   const arrive = () => {

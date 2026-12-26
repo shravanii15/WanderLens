@@ -8,19 +8,33 @@ let glLibrary; // fetched on the first walk only
 // our own colours over the OpenFreeMap "liberty" style
 const PAINT = [
   [/^background$/, "background-color", "#f7f1e8"],
-  [/^water$/, "fill-color", "#a9cfd6"],
-  [/^(park|landcover_grass|landcover_wood)$/, "fill-color", "#cfe0bd"],
+  [/^water$/, "fill-color", "#b5d8dc"],
+  [/^(park|landcover_grass|landcover_wood)$/, "fill-color", "#d3e4c2"],
   [/^building$/, "fill-color", "#eadfd0"],
-  [/^building-3d$/, "fill-extrusion-color", "#efe4d4"],
+  [/^building-3d$/, "fill-extrusion-color", "#f6e3d8"],
   [/^(road|bridge)_(minor|street|service_track|link)$/, "line-color", "#ffffff"],
-  [/^(road|bridge)_secondary_tertiary$/, "line-color", "#fbe3ae"],
-  [/^(road|bridge)_(trunk_primary|motorway)$/, "line-color", "#f6cd8b"],
+  [/^(road|bridge)_secondary_tertiary$/, "line-color", "#fde9c8"],
+  [/^(road|bridge)_(trunk_primary|motorway)$/, "line-color", "#f9d9b5"],
 ];
 
 const lngLat = ([lat, lon]) => [lon, lat];
 
 function pin(className, text = "") {
   return el("div", { className, textContent: text });
+}
+
+// A round photo or icon with the name under it. Photos are the free ones Wikidata links to the place.
+function spotPin(spot) {
+  const face = el("i", { textContent: spot.icon });
+  if (spot.photo) {
+    if (!photoCache.has(spot.photo)) photoCache.set(spot.photo, fetchPhoto(spot.photo).catch(() => { photoCache.delete(spot.photo); return null; }));
+    photoCache.get(spot.photo).then((found) => {
+      if (!found) return;
+      face.textContent = "";
+      face.style.backgroundImage = `url("${found.url}")`;
+    });
+  }
+  return el("div", { className: spot.photo ? "walk-spot sight" : "walk-spot" }, face, el("span", { textContent: spot.name }));
 }
 
 async function glMap(box, goal, onDrag) {
@@ -33,6 +47,8 @@ async function glMap(box, goal, onDrag) {
     center: lngLat(goal), zoom: 16, pitch: 55, attributionControl: false });
   // top right, where the cards never cover the credit
   map.addControl(new gl.AttributionControl({ compact: true }), "top-right");
+  // shown first, then folded behind its (i) button
+  setTimeout(() => box.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"), 6000);
   await new Promise((done, failed) => {
     const slow = setTimeout(() => failed(new Error("The map took too long.")), 12000);
     map.once("load", () => { clearTimeout(slow); done(); });
@@ -42,28 +58,35 @@ async function glMap(box, goal, onDrag) {
     for (const [ids, property, colour] of PAINT) if (ids.test(layer.id)) map.setPaintProperty(layer.id, property, colour);
   }
   // shops and offices bury the route, and midtown towers would fill the screen
-  for (const id of ["poi_r20", "poi_r7", "label_other"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  // warm sky at the horizon and soft light, so the building sides are not grey
+  map.setSky({ "sky-color": "#f3b9a6", "horizon-color": "#fde6d2", "fog-color": "#fbf6ee", "sky-horizon-blend": 0.8, "horizon-fog-blend": 0.8, "fog-ground-blend": 0.6 });
+  map.setLight({ anchor: "viewport", color: "#fff1e2", intensity: 0.2 });
+  const clutter = ["poi_r20", "poi_r7", "poi_r1", "poi_transit", "label_other", "road_major_rail", "road_major_rail_hatching",
+    "road_transit_rail", "road_transit_rail_hatching", "road_one_way_arrow", "road_one_way_arrow_opposite"];
+  for (const id of clutter) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   if (map.getLayer("building-3d")) {
     map.setPaintProperty("building-3d", "fill-extrusion-height", ["min", ["*", ["coalesce", ["get", "render_height"], 6], 0.25], 24]);
     map.setPaintProperty("building-3d", "fill-extrusion-base", 0);
     map.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.75);
   }
   const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
-  map.addSource("walk", { type: "geojson", data: line([]) });
+  map.addSource("walk", { type: "geojson", lineMetrics: true, data: line([]) });
   const round = { "line-cap": "round", "line-join": "round" };
+  map.addLayer({ id: "walk-glow", type: "line", source: "walk", layout: round, paint: { "line-color": "#e8798f", "line-width": 26, "line-blur": 14, "line-opacity": 0.55 } });
   map.addLayer({ id: "walk-casing", type: "line", source: "walk", layout: round, paint: { "line-color": "#fff", "line-width": 13 } });
-  map.addLayer({ id: "walk-line", type: "line", source: "walk", layout: round, paint: { "line-color": "#c0533a", "line-width": 8 } });
+  map.addLayer({ id: "walk-line", type: "line", source: "walk", layout: round, paint: { "line-width": 8,
+    "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "#f08a5d", 0.5, "#c0497a", 1, "#54295a"] } });
 
   new gl.Marker({ element: pin("walk-goal", "📍"), anchor: "bottom" }).setLngLat(lngLat(goal)).addTo(map);
   const dot = new gl.Marker({ element: pin("walk-dot"), rotationAlignment: "map" });
-  let found = [];
+  const layers = {};
   map.on("dragstart", onDrag);
 
   return {
     turns: true,
     route(points, solid) {
       map.getSource("walk").setData(line(points.map(lngLat)));
-      map.setPaintProperty("walk-line", "line-dasharray", solid ? [1] : [1, 1.6]);
+      map.setPaintProperty("walk-line", "line-opacity", solid ? 1 : 0.45); // faint while it only points the way
     },
     me(at, heading) {
       dot.setLngLat(lngLat(at)).setRotation(heading ?? 0).addTo(map);
@@ -80,12 +103,12 @@ async function glMap(box, goal, onDrag) {
       map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); // or it adds to the one below and nothing fits
       map.fitBounds(bounds, { padding: { top: 150, bottom: 260, left: 50, right: 50 }, pitch: 0, bearing: 0, duration: 800 });
     },
-    places(spots, onTap) {
-      found.forEach((marker) => marker.remove());
-      found = spots.map((spot) => {
-        const element = pin("walk-spot", spot.icon);
+    places(spots, onTap, layer = "chip") {
+      layers[layer]?.forEach((marker) => marker.remove());
+      layers[layer] = spots.map((spot) => {
+        const element = spotPin(spot);
         element.onclick = () => onTap(spot);
-        return new gl.Marker({ element }).setLngLat([spot.lon, spot.lat]).addTo(map);
+        return new gl.Marker({ element, anchor: "top", offset: [0, -24] }).setLngLat([spot.lon, spot.lat]).addTo(map);
       });
     },
     // the name the map itself has for the street at this spot
@@ -115,7 +138,7 @@ function flatMap(box, goal, onDrag) {
   const icon = (className, html, size, anchor) => ({ icon: L.divIcon({ className, html, iconSize: size, iconAnchor: anchor }) });
   L.marker(goal, icon("walk-goal", "📍", [34, 34], [17, 32])).addTo(map);
   const dot = L.marker(goal, icon("walk-dot", "", [22, 22]));
-  const found = L.layerGroup().addTo(map);
+  const layers = {};
   let line;
   map.on("dragstart", onDrag);
   return {
@@ -127,9 +150,11 @@ function flatMap(box, goal, onDrag) {
     me: (at) => dot.setLatLng(at).addTo(map),
     follow: (at) => map.setView(at, 17),
     overview: (points) => map.fitBounds(points, { padding: [50, 120], maxZoom: 17 }),
-    places(spots, onTap) {
-      found.clearLayers();
-      spots.forEach((spot) => L.marker([spot.lat, spot.lon], icon("walk-spot", spot.icon, [36, 36], [18, 18])).on("click", () => onTap(spot)).addTo(found));
+    places(spots, onTap, layer = "chip") {
+      layers[layer] ??= L.layerGroup().addTo(map);
+      layers[layer].clearLayers();
+      spots.forEach((spot) => L.marker([spot.lat, spot.lon], icon("walk-flat", spotPin(spot), [80, 70], [40, 24]))
+        .on("click", () => onTap(spot)).addTo(layers[layer]));
     },
     streetAt: () => "",
     resize: () => map.invalidateSize(),

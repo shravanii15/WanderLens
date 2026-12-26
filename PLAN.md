@@ -64,6 +64,10 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     (free, no key, no request limit, no uptime promise). It tilts, turns with the compass and reads
     street names from the map. Leaflet stays for other maps and as the fallback.
 
+21. **Compare and discover:** Get me there shows the ways side by side with cheapest, fastest and a
+    pick that states its rule. Walks show photo pins for places along the route that have a
+    Wikidata entry. No brand logos and no ratings.
+
 ## 3. Stack
 
 | Layer | Choice |

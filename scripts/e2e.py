@@ -187,6 +187,8 @@ with sync_playwright() as p:
     helper.click("#where-find")
     helper.click("#where-results button >> nth=0", timeout=60_000)
     helper.wait_for_selector("#sheet .way", timeout=60_000)
+    helper.wait_for_selector("#sheet .compare")
+    print("compare:", helper.inner_text("#sheet .compare").replace("\n", " | "))
     helper.screenshot(path=OUT / "get-there.png")
     print("get there:", helper.inner_text("#results").replace("\n", " | ")[:700])
     # walk with me: stand a few blocks away, then arrive
@@ -204,7 +206,7 @@ with sync_playwright() as p:
     )
     on_foot.wait_for_selector("#walk .walk-dot", timeout=60_000)
     on_foot.wait_for_selector("#walk .walk-eta strong:not(:empty)", timeout=60_000)
-    on_foot.wait_for_timeout(9000)  # the look at the whole walk, then down to the walker
+    on_foot.wait_for_timeout(16000)  # overview, then down to the walker, and the sight photos
     print("map:", on_foot.get_attribute("#walk .walk-map", "data-kind"))
     on_foot.screenshot(path=OUT / "walk.png")
     print("walking:", on_foot.inner_text("#walk .walk-top").replace("\n", " | "))
