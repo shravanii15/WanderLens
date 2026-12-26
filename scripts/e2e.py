@@ -59,6 +59,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(2500)
     print(page.inner_text("#plan"))
     overflow = "document.documentElement.scrollWidth - window.innerWidth"
+    page.wait_for_selector("#plan .season", timeout=60_000)
+    print("season:", page.inner_text(".season >> nth=0").replace("\n", " | "))
     print("horizontal overflow px:", page.evaluate(overflow))
     print("get-there buttons:", page.locator("button.go").count())
     page.wait_for_timeout(2500)

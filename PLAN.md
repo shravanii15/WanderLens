@@ -37,6 +37,10 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     built ahead of the phase 1 accuracy tests. Road distance from the OSRM demo server, with a
     straight-line fallback. Mumbai and Delhi fares are next.
 
+14. **Time of year** (approved 25 Dec 2026): Open-Meteo forecast or five-year averages (free for
+    non-commercial use only, credit shown), outdoor places moved off wet forecast days, New York
+    holidays with sources, weekend and rush-hour notes. No live traffic or crowd data.
+
 ## 3. Stack
 
 | Layer | Choice |

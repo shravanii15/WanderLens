@@ -20,6 +20,7 @@ from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
 from wanderlens.planner import Plan, build_plan, schedule
 from wanderlens.roads import RoadService
+from wanderlens.season import SeasonDay, WeatherService
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger(__name__)
@@ -56,6 +57,12 @@ class RouteOut(BaseModel):
     from_roads: bool
     checked: str
     options: list[fares.Option]
+
+
+class SeasonIn(BaseModel):
+    at: tuple[Latitude, Longitude]
+    start_date: dt.date
+    days: int = Field(ge=1, le=7)
 
 
 class PlanIn(BaseModel):
@@ -113,11 +120,13 @@ def create_app(
     places: PlaceService | None = None,
     store: TripStore | None = None,
     roads: RoadService | None = None,
+    weather: WeatherService | None = None,
 ) -> FastAPI:
     app = FastAPI(title="WanderLens")
     store = store or open_store()
     service = places or PlaceService(store=store)
     road_service = roads or RoadService()
+    weather_service = weather or WeatherService()
 
     def db() -> TripStore:
         if not store:
@@ -155,7 +164,9 @@ def create_app(
             client = forwarded or (request.client.host if request.client else "unknown")
             # searches and routes reach shared free services, so they get a tighter limit
             bucket, limit = (
-                ("search", 60) if path in ("/api/places/search", "/api/route") else ("api", 180)
+                ("search", 60)
+                if path in ("/api/places/search", "/api/route", "/api/season")
+                else ("api", 180)
             )
             if not limiter.allow(f"{bucket}:{client}", limit):
                 return JSONResponse(
@@ -192,6 +203,8 @@ def create_app(
         unknown = [i for i in ids if i not in found]
         if unknown:
             raise HTTPException(422, f"Unknown place ids: {', '.join(unknown)}")
+        first = found[body.place_ids[0]]
+        season = await weather_service.days((first.lat, first.lon), body.start_date, body.days)
         return await run_in_threadpool(
             build_plan,
             [found[i] for i in dict.fromkeys(body.place_ids)],
@@ -199,7 +212,12 @@ def create_app(
             body.days,
             body.pace,
             found.get(body.hotel_id),
+            wet=frozenset(i for i, day in enumerate(season) if day.wet),
         )
+
+    @app.post("/api/season", response_model=list[SeasonDay])
+    async def season(body: SeasonIn):
+        return await weather_service.days(body.at, body.start_date, body.days)
 
     @app.post("/api/route", response_model=RouteOut)
     async def route(body: RouteIn):

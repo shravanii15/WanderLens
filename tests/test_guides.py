@@ -12,6 +12,8 @@ ALLOWED = {
     "www.siferry.com",
     "www.ferry.nyc",
     "www.pib.gov.in",
+    "www.opm.gov",
+    "www.timessquarenyc.org",
 }
 
 
@@ -33,3 +35,8 @@ def test_emergency_numbers_have_sources():
         "India": "112",
     }
     assert all(trusted(v["source"]) for v in numbers.values())
+
+
+def test_every_holiday_has_a_trusted_source():
+    calendar = json.loads((GUIDES / "season-new-york.json").read_text(encoding="utf-8"))
+    assert calendar["dates"] and all(trusted(d["source"]) for d in calendar["dates"])

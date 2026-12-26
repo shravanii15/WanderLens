@@ -1,0 +1,83 @@
+{
+ "checked": "2026-12-25",
+ "dates": [
+  {
+   "date": "2026-12-25",
+   "name": "Christmas Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-01-01",
+   "name": "New Year's Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-01-18",
+   "name": "Martin Luther King Jr. Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-02-15",
+   "name": "Washington's Birthday",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-05-31",
+   "name": "Memorial Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-06-18",
+   "name": "Juneteenth (observed)",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-07-05",
+   "name": "Independence Day (observed)",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-09-06",
+   "name": "Labor Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-10-11",
+   "name": "Columbus Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-11-11",
+   "name": "Veterans Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-11-25",
+   "name": "Thanksgiving Day",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "2027-12-24",
+   "name": "Christmas Day (observed)",
+   "note": "US federal holiday. Banks and offices may be closed, so check opening hours.",
+   "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+  },
+  {
+   "date": "12-31",
+   "name": "New Year's Eve in Times Square",
+   "note": "Very large crowds around Times Square. Plan other areas unless you are going for the ball drop.",
+   "source": "https://www.timessquarenyc.org/nye"
+  }
+ ]
+}

@@ -118,13 +118,14 @@ function renderPlan() {
     if (focusDay !== null && focusDay !== d) return [];
     const items = day.stops.flatMap((stop, n) => [
       ...(stop.travel_mode ? [el("div", { className: "leg",
-        textContent: `About ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}` })] : []),
+        textContent: `About ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}${rushHour(day.date, stop) ? " · rush hour, allow extra" : ""}` })] : []),
       stopCard(stop, d, n),
     ]);
     const directions = link(day.stops.length ? mapsLink(day.stops) : "", "Open this day in Google Maps");
     directions.className = "directions";
     return [el("div", {},
       el("h3", { textContent: dayName(day.date) }),
+      seasonCard(day.date),
       ...(items.length ? items : [el("p", { className: "card hint", textContent: "Nothing planned. A free day." })]),
       ...(day.stops.length ? [directions] : []))];
   });
@@ -134,6 +135,46 @@ function renderPlan() {
   }
   $("plan").replaceChildren(...blocks);
   drawMap(days);
+  loadSeason(days);
+}
+
+// Weather, holidays and weekends for the trip dates, fetched once per trip and city.
+let season = { key: "", days: [] };
+
+async function loadSeason(days) {
+  const first = days.flatMap((day) => day.stops)[0]?.place;
+  if (!first) return;
+  const key = `${first.place_id}|${days[0].date}|${days.length}`;
+  if (season.key === key) return;
+  season = { key, days: [] };
+  try {
+    season.days = await api("POST", "/api/season", { at: [first.lat, first.lon], start_date: days[0].date, days: days.length });
+  } catch {
+    season.key = ""; // try again next time the plan is shown
+    return;
+  }
+  if (season.key === key) renderPlan();
+}
+
+const degrees = (c) => `${Math.round(c * 9 / 5 + 32)}°F / ${Math.round(c)}°C`;
+
+function seasonCard(date) {
+  const day = season.days.find((d) => d.date === date);
+  if (!day || (day.kind === "none" && !day.notes.length && !day.events.length)) return "";
+  const card = el("div", { className: "season" });
+  if (day.kind !== "none") {
+    card.append(el("strong", { textContent: `${day.kind === "forecast" ? "Forecast" : "Usual for this week"}: ${degrees(day.high)}` }),
+      el("small", { textContent: `Low ${degrees(day.low)}${day.rain_chance == null ? "" : ` · ${day.rain_chance}% ${day.kind === "forecast" ? "chance of rain or snow" : "of days had rain or snow"}`}` }),
+      el("small", {}, link("https://open-meteo.com/", "Weather data by Open-Meteo.com")));
+  }
+  card.append(...day.events.map((e) => el("p", {}, el("strong", { textContent: `${e.name}. ` }), `${e.note} `, link(e.source, "source"))),
+    ...day.notes.map((note) => el("p", { textContent: note })));
+  return card;
+}
+
+function rushHour(date, stop) {
+  const weekday = new Date(`${date}T12:00`).getDay() % 6 !== 0;
+  return stop.travel_mode !== "walk" && weekday && stop.arrive >= "16:00" && stop.arrive < "20:00";
 }
 
 function drawMap(days) {

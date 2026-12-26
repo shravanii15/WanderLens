@@ -217,3 +217,8 @@ body.themed .chips.sticky { background: rgb(250 248 245 / .9); }
 button.result { border-radius: 14px; text-align: left; }
 button.result small { display: block; font-weight: 400; color: var(--muted); }
 button.go { width: 100%; }
+
+/* time of year */
+.season { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.season small { display: block; margin-top: 2px; color: var(--muted); }
+.season p { margin: 8px 0 0; font-size: .9rem; }

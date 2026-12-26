@@ -33,6 +33,9 @@ VISIT_MINUTES = {
     "theatre": 150,
 }
 DEFAULT_VISIT = 60
+OUTDOOR = {"park", "garden", "viewpoint", "zoo", "beach", "bridge", "marketplace"}
+# cost, in travel minutes, of putting an outdoor place on a wet day
+WET_DAY_PENALTY = 90
 SKIP_PENALTY = 100_000
 # cost, in travel minutes, of each stop above an even share of the trip
 CROWDED_DAY_PENALTY = 45
@@ -108,6 +111,7 @@ def build_plan(
     pace: str = "balanced",
     hotel: Place | None = None,
     seconds: int = 2,
+    wet: frozenset[int] = frozenset(),
 ) -> Plan:
     day_start, day_end = PACE[pace]
     dates = [start_date + dt.timedelta(days=i) for i in range(days)]
@@ -158,7 +162,16 @@ def build_plan(
     def elapsed(i, j):
         return visit_of(manager.IndexToNode(i)) + travel_cost(i, j)
 
-    routing.SetArcCostEvaluatorOfAllVehicles(routing.RegisterTransitCallback(travel_cost))
+    def cost_on(day):
+        def cost(i, j):
+            node = nodes[manager.IndexToNode(j)]
+            outdoors = node and places[node[0]].category in OUTDOOR
+            return travel_cost(i, j) + (WET_DAY_PENALTY if outdoors and day in wet else 0)
+
+        return cost
+
+    for d in range(days):
+        routing.SetArcCostEvaluatorOfVehicle(routing.RegisterTransitCallback(cost_on(d)), d)
     routing.AddDimension(routing.RegisterTransitCallback(elapsed), 1440, 1440, False, "Time")
     time = routing.GetDimensionOrDie("Time")
     for d in range(days):
