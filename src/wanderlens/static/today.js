@@ -107,6 +107,8 @@ async function todayWeather(city) {
     const holiday = day.events[0] ? ` · 🎉 ${day.events[0].name}` : "";
     $("today-weather").textContent = `${SKY(day)} ${Math.round(day.high * 9 / 5 + 32)}°F / ${Math.round(day.high)}°C in ${city}${holiday}`;
     $("today-weather").hidden = false;
+    // it rains or snows on the picture only when the forecast says it will outside
+    $("today-hero").dataset.sky = !day.wet ? "" : day.high <= 2 ? "snow" : "rain";
   } catch {
     weatherFor = ""; // ask again next time
   }
@@ -121,13 +123,24 @@ const photoCredit = (photo) => {
   return node;
 };
 
+let spotShift = 0; // how far the person has flicked on from today's spot
+
+// days until the trip you planned
+function tripCountdown() {
+  const start = state.trip?.start_date;
+  const days = start ? Math.round((new Date(`${start}T00:00`) - new Date().setHours(0, 0, 0, 0)) / 86400000) : -1;
+  $("today-trip").hidden = days < 0 || days > 60;
+  const city = state.trip?.city || "your city";
+  $("today-trip").textContent = days === 0 ? `🧳 Your ${city} trip starts today!` : `🧳 ${city} in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
 // a different sight each day, the same one all day
 function todaysSpot() {
   const places = cityIdeas();
   const hero = $("today-hero");
   if (!places.length) return;
   const now = new Date();
-  const place = places[Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 86400000) % places.length];
+  const place = places[(Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 86400000) + spotShift) % places.length];
   hero.style.setProperty("--photo", `url("${place.photo.url}")`);
   hero.querySelector(".credit")?.remove();
   hero.append(photoCredit(place.photo));
@@ -161,6 +174,7 @@ function renderToday() {
   todaysSpot();
   dressTiles();
   todayWeather($("city").value || "New York");
+  tripCountdown();
   mealNudge(hour);
   const saved = mySpots();
   $("regulars").replaceChildren(...REGULARS.map(([key, label]) => {
@@ -173,6 +187,9 @@ function renderToday() {
     return el("div", {}, go, change);
   }));
 }
+
+$("magic").onclick = () => openLens();
+$("today-next").onclick = () => { spotShift++; sound("whoosh"); todaysSpot(); };
 
 for (const [kind, { title }] of Object.entries(PICKS)) {
   const tile = el("button", { className: `decide ${kind}` }, el("span", { textContent: kind === "eat" ? "🍜" : "🧭" }), el("strong", { textContent: title }),

@@ -273,6 +273,23 @@ with sync_playwright() as p:
     )
     on_foot.wait_for_timeout(2000)
     on_foot.screenshot(path=OUT / "today-top.png")
+    on_foot.click("#magic")
+    on_foot.evaluate(
+        "() => { window.turn = setInterval(() => { const e = new Event('deviceorientation'); "
+        "Object.defineProperty(e, 'webkitCompassHeading', { value: 30 }); dispatchEvent(e); }, 200); }"
+    )
+    on_foot.wait_for_selector("#lens .lens-label:visible", timeout=60_000)
+    on_foot.wait_for_timeout(4000)
+    on_foot.screenshot(path=OUT / "magic.png")
+    print("magic:", on_foot.inner_text("#lens").replace("\n", " | ")[:300])
+    on_foot.locator("#lens .lens-label:visible").last.click()
+    on_foot.wait_for_selector(
+        "#lens .lens-story a, #lens .lens-story p:has-text('No story')", timeout=60_000
+    )
+    on_foot.wait_for_timeout(2500)
+    on_foot.screenshot(path=OUT / "story.png")
+    print("story:", on_foot.inner_text("#lens .lens-card").replace("\n", " | ")[:300])
+    on_foot.click("#lens .lens-end")
     print("hero:", on_foot.inner_text("#today-hero").replace("\n", " | "))
     print("page errors:", errors)
     browser.close()

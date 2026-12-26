@@ -74,6 +74,10 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
 23. **Map looks** (approved 26 Dec 2026): Sunset, Matcha, Night and Classic colours, tilted or
     flat, remembered on the phone.
 
+24. **Magic Lens** (approved 26 Dec 2026): labels over the camera point to places within 600 m that
+    have a Wikidata entry; tapping reads the opening of the Wikipedia article aloud, with a link.
+    Location and compass only. The picture is not analysed.
+
 ## 3. Stack
 
 | Layer | Choice |

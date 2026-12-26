@@ -163,17 +163,20 @@
 
     <div id="view-today" hidden>
       <div id="today-hero" class="today-hero">
+        <i class="falling" aria-hidden="true"></i>
         <header>
           <p id="today-date"></p>
           <h1 id="today-hello"></h1>
           <p id="today-weather" class="weather" hidden></p>
+          <p id="today-trip" class="weather" hidden></p>
         </header>
         <footer>
           <div><small>Today's spot</small><strong id="today-spot"></strong></div>
-          <button id="today-go">Take me there</button>
+          <div class="hero-buttons"><button id="today-next" aria-label="Show another spot">↻</button><button id="today-go">Take me there</button></div>
         </footer>
       </div>
       <div id="regulars" class="regulars"></div>
+      <button id="magic" class="magic"><span>✨</span><strong>Magic Lens</strong><small>Point your phone and see what is around you</small></button>
       <h2>Can't decide?</h2>
       <div id="decide" class="decides"></div>
       <div id="today-pick"></div>
@@ -218,6 +221,7 @@
   <script src="/static/walkmap.js"></script>
   <script src="/static/walk.js"></script>
   <script src="/static/today.js"></script>
+  <script src="/static/lens.js"></script>
   <script src="/static/plan.js"></script>
 </body>
 </html>
