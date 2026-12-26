@@ -58,3 +58,21 @@ DROP POLICY IF EXISTS shared_stops ON plan_stops;
 CREATE POLICY shared_stops ON plan_stops FOR SELECT
     USING (trip_id IN (SELECT trip_id FROM trips
                        WHERE share_id = current_setting('app.share_id', true)));
+
+-- Accounts are deliberately not granted to wanderlens_app.
+CREATE TABLE IF NOT EXISTS accounts (
+    account_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    email text NOT NULL UNIQUE,
+    name text NOT NULL,
+    password_hash text,
+    recovery_hash text,
+    google_sub text UNIQUE,
+    data jsonb NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash text PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES accounts ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_account ON sessions (account_id);

@@ -1,5 +1,4 @@
 import datetime as dt
-import hashlib
 import logging
 import os
 from pathlib import Path
@@ -14,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from wanderlens import fares
+from wanderlens.account import Accounts
+from wanderlens.db.accounts import AccountStore
 from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only
 from wanderlens.limits import RateLimiter
@@ -142,6 +143,7 @@ def create_app(
     roads: RoadService | None = None,
     weather: WeatherService | None = None,
     transit: TransitService | None = None,
+    accounts: Accounts | None = None,
 ) -> FastAPI:
     app = FastAPI(title="WanderLens")
     store = store or open_store()
@@ -149,14 +151,19 @@ def create_app(
     road_service = roads or RoadService()
     weather_service = weather or WeatherService()
     transit_service = transit or TransitService()
+    people = accounts or Accounts(AccountStore(store.pool) if store else None)
+    app.include_router(people.router())
 
     def db() -> TripStore:
         if not store:
             raise HTTPException(503, "Saving trips is not set up on this server.")
         return store
 
-    def user(x_device_key: Annotated[str, Header(min_length=32, max_length=128)]) -> str:
-        return hashlib.sha256(x_device_key.encode()).hexdigest()
+    def user(
+        request: Request,
+        x_device_key: Annotated[str, Header(min_length=32, max_length=128)],
+    ) -> str:
+        return people.user_id(request, x_device_key)
 
     Store = Annotated[TripStore, Depends(db)]
     User = Annotated[str, Depends(user)]

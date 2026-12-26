@@ -71,13 +71,14 @@ function persist() {
 }
 
 function show(view) {
-  for (const name of ["today", "new", "plan", "help", "trips"]) $(`view-${name}`).hidden = name !== view;
+  for (const name of ["today", "new", "plan", "help", "trips", "me"]) $(`view-${name}`).hidden = name !== view;
   for (const tab of document.querySelectorAll("nav button")) tab.classList.toggle("on", tab.dataset.view === view);
   window.scrollTo(0, 0);
   if (view !== "plan" && typeof stopPlaying === "function") stopPlaying();
   document.querySelector(".dock").hidden = view !== "new";
   if (view === "plan") renderPlan();
   if (view === "today") renderToday();
+  if (view === "me") renderMe();
   if (view === "help") busy($("help-tab"), renderHelp);
   if (view === "trips") busy($("trips-tab"), renderTrips);
 }

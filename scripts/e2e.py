@@ -5,6 +5,7 @@ Run the server first, then: python scripts/e2e.py http://127.0.0.1:8765
 
 import base64
 import sys
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -272,6 +273,29 @@ with sync_playwright() as p:
     extra.on("pageerror", lambda e: errors.append(str(e)))
     extra.goto(BASE)
     extra.wait_for_timeout(1500)
+    extra.click("#today-tab")
+    extra.click("#view-today .avatar")
+    extra.click("#me >> text=New here?")
+    extra.fill("#me input[aria-label='Your name']", "Sam")
+    extra.fill("#me input[aria-label='Email']", f"e2e{time.time_ns()}@example.com")
+    extra.fill("#me input[aria-label='Password']", "correct horse")
+    extra.screenshot(path=OUT / "signup.png")
+    extra.click("#me >> text=Create account")
+    extra.wait_for_selector("#me .recovery")
+    print(
+        "account:",
+        extra.inner_text("#me-title"),
+        "| code length:",
+        len(extra.inner_text("#me .recovery")),
+    )
+    extra.screenshot(path=OUT / "me.png", full_page=True)
+    extra.reload()
+    extra.click("#view-today .avatar")
+    extra.wait_for_selector("#me >> text=Sign out")
+    print("still signed in after reload: True")
+    extra.click("#me >> text=Sign out")
+    extra.wait_for_selector("#view-today .avatar:has-text('👤')")
+    print("signed out: True")
     extra.click("#help-tab")
     extra.click("#ask")
     extra.fill("#sheet input", "how do I set my home address?")

@@ -20,6 +20,7 @@ function keepSpot(key, place) {
   else delete all[key];
   try { localStorage.setItem(MY_SPOTS, JSON.stringify(all)); } catch { status("This phone would not save that."); }
   renderToday();
+  if (!$("view-me").hidden) renderMe();
 }
 
 function setSpot(key, label) {

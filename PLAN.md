@@ -158,4 +158,7 @@ Phases 2 to 4 follow the scope document unchanged.
   reorder, saved trips (Postgres with row-level security), share links, calendar and Google Maps
   export, installable app, tests, CI.
 - Deferred: OSRM (travel times are estimates), dbt reference data (needed from phase 2).
-- Not built: Apple Shortcut, export-file import, video, live re-plan, sign-in, evaluation set.
+- Not built: Apple Shortcut, export-file import, video, live re-plan, evaluation set.
+- Accounts and settings (requested 26 Dec 2026): email or Google sign-in, profile page,
+  synced places and stamps. Google needs a free OAuth client id set on the host.
+- Waiting on a free TomTom key for live traffic and driving directions.

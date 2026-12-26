@@ -7,3 +7,6 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      # optional: turns on "Continue with Google"
+      - key: GOOGLE_CLIENT_ID
+        sync: false

@@ -1,49 +1,19 @@
 """Run against a real Postgres that pgserver starts inside .cache."""
 
 import datetime as dt
-from pathlib import Path
 
 import httpx
-import pgserver
-import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from psycopg.conninfo import make_conninfo
 from test_core import MONDAY, osm, place
 
 from wanderlens.api import create_app
-from wanderlens.db.store import TripStore
 from wanderlens.places import PlaceService
 from wanderlens.planner import schedule
 
 ALICE = {"X-Device-Key": "a" * 40}
 BOB = {"X-Device-Key": "b" * 40}
 TRIP = {"city": "New York", "start_date": "2027-01-04", "days": [["N1", "N2"], []]}
-
-
-@pytest.fixture(scope="session")
-def database_url():
-    data = Path(".cache/pgtest").resolve()
-    data.parent.mkdir(exist_ok=True)  # absent in a fresh checkout
-    server = pgserver.get_server(data)
-    admin = server.get_uri()
-    with psycopg.connect(admin, autocommit=True) as conn:
-        # A non-superuser owner, as on a hosted database such as Neon.
-        conn.execute("DROP DATABASE IF EXISTS wl_test")
-        if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = 'wl_owner'").fetchone():
-            conn.execute("CREATE ROLE wl_owner LOGIN CREATEROLE PASSWORD 'test'")
-        conn.execute("CREATE DATABASE wl_test OWNER wl_owner")
-        conn.execute("DROP ROLE IF EXISTS wanderlens_app")
-    yield make_conninfo(admin, user="wl_owner", password="test", dbname="wl_test")
-    server.cleanup()
-
-
-@pytest.fixture(scope="session")
-def store(database_url):
-    TripStore(database_url).close()  # applying the schema twice must be safe
-    trip_store = TripStore(database_url)
-    yield trip_store
-    trip_store.close()
 
 
 @pytest.fixture

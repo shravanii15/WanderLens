@@ -127,6 +127,13 @@
       </div>
     </div>
 
+    <div id="view-me" hidden>
+      <header class="hero">
+        <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
+        <h1 id="me-title">You</h1>
+      </header>
+      <div id="me"></div>
+    </div>
     <div id="view-help" hidden>
       <header class="hero">
         <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
@@ -166,6 +173,7 @@
     </div>
 
     <div id="view-today" hidden>
+      <div class="top-bar"><button class="avatar" aria-label="Your page">👤</button></div>
       <div id="today-hero" class="today-hero">
         <i class="falling" aria-hidden="true"></i>
         <header>
@@ -197,6 +205,7 @@
         <p>Saved on this phone. Share one to open it elsewhere.</p>
       </header>
       <button id="backup" class="ghost">🔐 Backup code: keep your trips safe</button>
+      <div class="top-bar"><button class="avatar" aria-label="Your page">👤</button></div>
       <div id="trips"></div>
     </div>
   </main>
@@ -237,5 +246,6 @@
   <script src="/static/tour.js"></script>
   <script src="/static/backup.js"></script>
   <script src="/static/ask.js"></script>
+  <script src="/static/account.js"></script>
 </body>
 </html>
