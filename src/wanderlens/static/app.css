@@ -293,18 +293,40 @@ select { width: 100%; min-height: 48px; margin-top: 8px; }
 
 /* walk with me */
 #walk { position: fixed; inset: 0; z-index: 1250; background: #1d1a17; }
-.walk-map { position: absolute; inset: 0; }
+#walk .walk-map { position: absolute; inset: 0; }
 #walk video, .walk-arrow { display: none; }
 #walk.lens video { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#walk.lens .walk-map { display: none; }
+#walk.lens .walk-map, #walk.lens .walk-chips { display: none; }
 #walk.lens .walk-arrow { display: block; position: absolute; top: 32%; left: 50%; width: 150px; height: 150px; margin-left: -75px; line-height: 150px; text-align: center; font-size: 130px; color: #ffb347; text-shadow: 0 6px 18px rgb(0 0 0 / .6); transition: transform .25s; }
-.walk-bar { position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: calc(18px + env(safe-area-inset-bottom)); padding: 16px; border-radius: 24px; background: #1d1a17; color: #fff; box-shadow: 0 16px 40px rgb(0 0 0 / .35); }
-.walk-bar strong { display: block; font-size: 1.45rem; }
-.walk-bar small { display: block; margin-top: 2px; color: #fff; font-size: 1rem; opacity: .85; }
-.walk-bar div { display: flex; gap: 8px; margin-top: 10px; }
-.walk-bar button { margin: 0; min-height: 46px; padding: 8px; color: #fff; background: transparent; border-color: rgb(255 255 255 / .35); }
-.walk-dot { border-radius: 50%; background: #1a73e8; border: 4px solid #fff; box-shadow: 0 0 0 10px rgb(26 115 232 / .22); }
+.walk-top { position: absolute; z-index: 1000; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 24px; background: #1d1a17; color: #fff; box-shadow: 0 12px 30px rgb(0 0 0 / .3); }
+.walk-sign { font-size: 2.6rem; line-height: 1; }
+.walk-top strong { display: block; font-size: 1.6rem; line-height: 1.15; }
+.walk-top small { display: block; color: #fff; font-size: 1.05rem; opacity: .85; }
+.walk-bar { position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: calc(18px + env(safe-area-inset-bottom)); padding: 12px 14px 14px; border-radius: 26px; background: #fbf6ee; color: #1d1a17; box-shadow: 0 16px 40px rgb(0 0 0 / .3); }
+.walk-bar button { width: auto; margin: 0; min-height: 44px; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2d8ca; background: #fff; color: #1d1a17; font-size: .9rem; }
+.walk-chips { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; }
+.walk-chips button { flex: 1; white-space: nowrap; }
+.walk-bar .walk-chips button.on { background: #c0533a; border-color: #c0533a; color: #fff; }
+.walk-eta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.walk-eta strong { font-size: 1.7rem; color: #2f7d4d; }
+.walk-eta small { color: #5c5248; font-size: .95rem; }
+.walk-bar .walk-back { position: absolute; right: 0; bottom: calc(100% + 8px); box-shadow: 0 6px 16px rgb(0 0 0 / .25); }
+#walk .maplibregl-ctrl-top-right, #walk .leaflet-top { top: calc(112px + env(safe-area-inset-top)); }
+#walk .maplibregl-ctrl-attrib, #walk .leaflet-control-attribution { font-size: .65rem; }
+.walk-buttons { display: grid; grid-template-columns: 1.15fr 1.05fr 1fr .65fr; gap: 6px; margin-top: 10px; }
+.walk-bar .walk-buttons button { padding: 6px 2px; white-space: nowrap; font-size: .82rem; }
+.walk-bar .walk-buttons button:last-child { background: #1d1a17; border-color: #1d1a17; color: #fff; }
+.walk-panel { max-height: 36vh; overflow-y: auto; margin-top: 10px; }
+.walk-panel > strong { display: block; font-size: 1.2rem; }
+.walk-panel > small { display: block; color: #5c5248; margin-bottom: 8px; }
+.walk-panel > button { margin: 0 6px 0 0; }
+.walk-panel ol { list-style: none; margin: 0; padding: 0; }
+.walk-panel li { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid #e8ddce; }
+.walk-panel li small { display: block; color: #8a7f73; }
+.walk-dot { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; background: #1a73e8; border: 4px solid #fff; box-shadow: 0 0 0 10px rgb(26 115 232 / .22); }
+.walk-dot.facing::before { content: ""; position: absolute; left: 50%; bottom: 17px; margin-left: -10px; border: 10px solid transparent; border-top-width: 0; border-bottom: 16px solid #1a73e8; }
 .walk-goal { font-size: 30px; line-height: 34px; }
+.walk-spot { display: grid; place-content: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; box-shadow: 0 4px 10px rgb(0 0 0 / .25); font-size: 1.15rem; cursor: pointer; }
 .walk-go { margin-bottom: 8px; }
 #update { position: fixed; z-index: 1360; top: calc(10px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; max-width: 420px; margin: 0 auto;
   background: #1d1a17; border-color: #1d1a17; color: #fff; box-shadow: 0 12px 30px rgb(0 0 0 / .3); animation: rise .3s ease both; }

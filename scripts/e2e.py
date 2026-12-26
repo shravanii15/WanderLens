@@ -202,11 +202,25 @@ with sync_playwright() as p:
     on_foot.evaluate(
         "() => walkWith({ name: 'MoMA', lat: 40.7614, lon: -73.9776, place_id: 'N1', wikidata: 'Q188740' })"
     )
-    on_foot.wait_for_selector("#walk .walk-dot")
-    on_foot.wait_for_selector("#walk path.walk-route", timeout=60_000)
-    on_foot.wait_for_timeout(2500)
+    on_foot.wait_for_selector("#walk .walk-dot", timeout=60_000)
+    on_foot.wait_for_selector("#walk .walk-eta strong:not(:empty)", timeout=60_000)
+    on_foot.wait_for_timeout(9000)  # the look at the whole walk, then down to the walker
+    print("map:", on_foot.get_attribute("#walk .walk-map", "data-kind"))
     on_foot.screenshot(path=OUT / "walk.png")
-    print("walking:", on_foot.inner_text("#walk .walk-bar").replace("\n", " | "))
+    print("walking:", on_foot.inner_text("#walk .walk-top").replace("\n", " | "))
+    on_foot.click("#walk >> text=Steps")
+    print("steps:", on_foot.inner_text("#walk .walk-panel").replace("\n", " | "))
+    on_foot.screenshot(path=OUT / "steps.png")
+    on_foot.click("#walk >> text=Steps")
+    on_foot.click("#walk >> text=Food")
+    on_foot.wait_for_timeout(9000)
+    on_foot.screenshot(path=OUT / "food.png")
+    spots = on_foot.locator("#walk .walk-spot")
+    print("food along the way:", spots.count())
+    if spots.count():
+        spots.first.dispatch_event("click")
+        print("spot:", on_foot.inner_text("#walk .walk-panel").replace("\n", " | ")[:200])
+    on_foot.click("#walk >> text=Food")
     on_foot.click("#walk >> text=Camera")
     on_foot.wait_for_selector("#walk.lens")
     on_foot.evaluate(

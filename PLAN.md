@@ -60,11 +60,15 @@ Extra requirements: zero running cost, installable on a phone home screen, good 
     route and turns from Transitous, a chime on arrival, and a camera view with an arrow that
     uses the compass. It points the way; it does not recognise what the camera sees.
 
+20. **Turning map** (approved 26 Dec 2026): the walking map moved to MapLibre GL with OpenFreeMap
+    (free, no key, no request limit, no uptime promise). It tilts, turns with the compass and reads
+    street names from the map. Leaflet stays for other maps and as the fallback.
+
 ## 3. Stack
 
 | Layer | Choice |
 |---|---|
-| App | PWA in vanilla JS (no build step), Leaflet, OpenStreetMap tiles |
+| App | PWA in vanilla JS (no build step), Leaflet and OpenStreetMap tiles; MapLibre and OpenFreeMap for walking |
 | API | Python 3.12, FastAPI, Pydantic |
 | AI | Provider adapter (see change 2); Tesseract.js on device |
 | Places and routes | Nominatim, Overpass, OSRM, OR-Tools |

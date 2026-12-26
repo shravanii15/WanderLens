@@ -1,6 +1,7 @@
 """Directions are read correctly, identified, limited, and failures are honest."""
 
 import datetime as dt
+import itertools
 
 import httpx
 from fastapi.testclient import TestClient
@@ -121,3 +122,14 @@ def test_turns_come_from_the_shape_of_the_route():
     ]
     assert [t.direction for t in turns_in(line)] == ["RIGHT", "LEFT"]
     assert turns_in([(40.0, -74.0), (40.0 + step, -74.0), (40.0 + 2 * step, -74.0)]) == []
+
+
+def test_a_small_jog_is_not_a_turn():
+    # north, a few metres east, then north again
+    line = [(40.0, -74.0), (40.0009, -74.0), (40.0009, -73.99984), (40.0018, -73.99984)]
+    assert turns_in(line) == []
+    # real routes put several points around each corner
+    dense = []
+    for (a, b), (c, d) in itertools.pairwise(line):
+        dense += [(a + (c - a) * k / 30, b + (d - b) * k / 30) for k in range(30)]
+    assert turns_in([*dense, line[-1]]) == []

@@ -93,30 +93,63 @@ function arrivalCard(place, walked) {
   return el("div", { className: "arrival", role: "dialog" }, photo, stamp, body);
 }
 
+const ALONG = [
+  ["🍽️", "Food", '["amenity"~"^(restaurant|cafe|fast_food)$"]'],
+  ["🚻", "Toilets", '["amenity"="toilets"]'],
+  ["💊", "Pharmacy", '["amenity"="pharmacy"]'],
+];
+const ARROWS = { LEFT: "⬅️", RIGHT: "➡️" };
+
+// the spot this many metres along the route
+function pointAt(points, metresAlong) {
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const length = gap(points[i - 1], points[i]);
+    if (length && walked + length >= metresAlong) {
+      const share = (metresAlong - walked) / length;
+      return points[i - 1].map((v, k) => v + share * (points[i][k] - v));
+    }
+    walked += length;
+  }
+  return points[points.length - 1];
+}
+
 async function walkWith(place) {
   endWalk();
   sound("whoosh"); // inside the tap, so later chimes are allowed
+  // iPhones ask for the compass, and only from a tap: it is what turns the map
+  const compass = window.DeviceOrientationEvent?.requestPermission?.().catch(() => "denied");
   const goal = [place.lat, place.lon];
+  const arrowSign = el("span", { className: "walk-sign", textContent: "🚶" });
   const headline = el("strong", { textContent: "Finding you…" });
   const detail = el("small", { textContent: `To ${place.name}` });
+  const eta = el("strong");
+  const rest = el("small");
   const lens = el("button", { textContent: "📷 Camera" });
+  const voice = el("button", { textContent: muted ? "🔇 Muted" : "🔊 Voice" });
+  const list = el("button", { textContent: "☰ Steps" });
   const stop = el("button", { textContent: "End" });
+  const back = el("button", { className: "walk-back", textContent: "◎ Back to me", hidden: true });
+  const chips = el("div", { className: "walk-chips" });
+  const panel = el("div", { className: "walk-panel", hidden: true });
   const video = el("video", { autoplay: true, muted: true, playsInline: true });
   const arrow = el("div", { className: "walk-arrow", textContent: "➤" });
   const canvas = el("div", { className: "walk-map" });
   const box = el("div", { id: "walk" }, canvas, video, arrow,
-    el("div", { className: "walk-bar" }, headline, detail, el("div", {}, lens, stop)));
+    el("div", { className: "walk-top" }, arrowSign, el("div", {}, headline, detail)),
+    el("div", { className: "walk-bar" }, chips, back, el("div", { className: "walk-eta" }, eta, rest), panel,
+      el("div", { className: "walk-buttons" }, lens, voice, list, stop)));
   document.body.append(box);
-  const me = { box, goal, place, points: null, turns: [], at: null, heading: null, asked: 0, arrived: false };
+  const me = { box, goal, place, points: null, turns: [], at: null, heading: null, asked: 0, arrived: false, following: false, turned: 0 };
   walker = me;
   stop.onclick = endWalk;
 
-  if (window.L) {
-    me.map = L.map(canvas, { zoomControl: false }).setView(goal, 16);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(me.map);
-    L.marker(goal, { icon: L.divIcon({ className: "walk-goal", html: "📍", iconSize: [34, 34], iconAnchor: [17, 32] }) }).addTo(me.map);
-    me.dot = L.marker(goal, { icon: L.divIcon({ className: "walk-dot", iconSize: [22, 22] }) });
-  }
+  const dragged = () => { me.following = false; back.hidden = false; };
+  // the way you face, or failing a compass, the way the route goes
+  const facing = () => me.heading ?? (me.at ? bearing(me.at, next()) : 0);
+  const follow = (time) => { if (me.following && me.at) me.map?.follow(me.at, facing(), time); };
+  back.onclick = () => { me.following = true; back.hidden = true; follow(); };
+
   // keep the screen awake: an iPhone stops sharing its location once it locks
   navigator.wakeLock?.request("screen").then((lock) => { me.lock = lock; }).catch(() => {});
 
@@ -130,6 +163,89 @@ async function walkWith(place) {
     if (me.at && me.heading != null) arrow.style.transform = `rotate(${bearing(me.at, next()) - me.heading - 90}deg)`;
   };
 
+  const spoken = (m) => (goal[1] < 0 ? `${Math.max(10, Math.round(m * 3.28 / 10) * 10)} feet` : `${Math.max(10, Math.round(m / 10) * 10)} metres`);
+  const turnText = (turn) => `${TURNS[turn.direction].slice(3)}${turn.street ? ` onto ${turn.street}` : ""}`;
+
+  // names are read from the map once it has drawn the streets concerned
+  const nameStreets = () => {
+    for (const turn of me.turns) turn.street ||= me.map?.streetAt(pointAt(me.points, turn.along + 25)) ?? "";
+  };
+
+  const showSteps = () => {
+    nameStreets();
+    const rows = me.turns.map((turn, i) => el("li", {}, el("span", { textContent: ARROWS[turn.direction] }),
+      el("div", {}, turnText(turn), el("small", { textContent: `after ${far(turn.along - (me.turns[i - 1]?.along ?? 0))}` }))));
+    rows.push(el("li", {}, el("span", { textContent: "📍" }), el("div", {}, `Arrive at ${place.name}`)));
+    panel.replaceChildren(el("ol", {}, ...rows));
+  };
+  list.onclick = () => {
+    if (!me.points) return status("The route is not ready yet.");
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) showSteps();
+  };
+
+  voice.onclick = () => {
+    muted = !muted;
+    try { localStorage.setItem("wanderlens-muted", muted ? "1" : "0"); } catch { /* private mode */ }
+    if (muted) window.speechSynthesis?.cancel();
+    voice.textContent = muted ? "🔇 Muted" : "🔊 Voice";
+  };
+
+  const showSpot = (spot) => {
+    const go = el("button", { textContent: "Walk there instead" });
+    go.onclick = () => walkWith({ name: spot.name, lat: spot.lat, lon: spot.lon, place_id: spot.id });
+    const close = el("button", { className: "ghost", textContent: "Keep my route" });
+    close.onclick = () => { panel.hidden = true; };
+    panel.replaceChildren(el("strong", { textContent: `${spot.icon} ${spot.name}` }),
+      el("small", {}, `${far(gap(me.at ?? goal, [spot.lat, spot.lon]))} from you${spot.hours ? ` · ${spot.hours}` : ""} · `,
+        link(spot.source, "source")), go, close);
+    panel.hidden = false;
+  };
+
+  let wanted = ""; // the chip switched on
+  for (const [icon, label, filter] of ALONG) {
+    const chip = el("button", { textContent: `${icon} ${label}` });
+    chip.onclick = async () => {
+      wanted = wanted === label ? "" : label;
+      for (const other of chips.children) other.classList.toggle("on", other === chip && !!wanted);
+      me.map?.places([], showSpot);
+      panel.hidden = true;
+      if (!wanted || !me.points) return;
+      const total = me.marks.at(-1);
+      let elements;
+      try {
+        elements = await overpass(filter, pointAt(me.points, total / 2), Math.min(1500, Math.round(total / 2) + 150));
+      } catch {
+        return status("The free map search is not answering. Try again in a moment.");
+      }
+      if (walker !== me || wanted !== label) return;
+      const spots = elements.map((item) => ({ icon, lat: item.lat ?? item.center?.lat, lon: item.lon ?? item.center?.lon,
+        name: item.tags?.name ?? label, hours: item.tags?.opening_hours, id: `${item.type[0].toUpperCase()}${item.id}`,
+        source: `https://www.openstreetmap.org/${item.type}/${item.id}` }))
+        .filter((spot) => onRoute(me.points, [spot.lat, spot.lon]).off < 150).slice(0, 25);
+      if (!spots.length) return status(`No ${label.toLowerCase()} mapped along this route.`);
+      me.map.places(spots, showSpot);
+      dragged();
+      me.map.overview(me.points);
+    };
+    chips.append(chip);
+  }
+
+  const draw = () => {
+    if (!me.map || !me.at) return;
+    const points = me.points ?? [me.at, goal];
+    me.map.route(points, !!me.points);
+    me.map.me(me.at, me.heading);
+    // a look at the whole walk, then down to where you are
+    me.map.overview([me.at, ...points]);
+    setTimeout(() => {
+      if (walker !== me || me.arrived || !back.hidden) return;
+      me.following = true;
+      follow(1400);
+      setTimeout(() => { if (walker === me && me.points) { nameStreets(); update(); } }, 2500);
+    }, 2200);
+  };
+
   const getRoute = async () => {
     me.asked = Date.now();
     try {
@@ -137,15 +253,14 @@ async function walkWith(place) {
       if (!walk || walker !== me) return;
       me.points = walk.points;
       me.far ??= walk.metres;
+      me.pace = walk.metres ? walk.minutes / walk.metres : 0.013;
       me.marks = walk.points.map((_, i) => onRoute(walk.points.slice(0, i + 1), walk.points[i]).total);
       me.turns = walk.turns.map((turn) => ({ ...turn, along: onRoute(walk.points, turn.at).along }));
     } catch {
-      detail.textContent = "No walking route right now. The line points straight there.";
+      status("No walking route right now. The line points straight there.");
     }
-    if (walker !== me || !me.map) return;
-    me.line?.remove();
-    me.line = L.polyline(me.points ?? [me.at, goal], { className: "walk-route", weight: 7, color: "#c0533a", dashArray: me.points ? null : "4 10" }).addTo(me.map);
-    me.map.fitBounds([me.at, goal], { padding: [50, 90], maxZoom: 17 });
+    if (walker !== me) return;
+    draw();
     update();
   };
 
@@ -172,41 +287,66 @@ async function walkWith(place) {
     const turn = here && me.turns.find((t) => t.along > here.along + 3);
     const toTurn = turn && turn.along - here.along;
     const left = here ? here.total - here.along : gap(me.at, goal);
-    headline.textContent = !turn ? "⬆️ Keep going" : toTurn < 20 ? `${TURNS[turn.direction]} now`
-      : `${TURNS[turn.direction]} in ${far(toTurn)}`;
-    detail.textContent = `${far(left)} to ${place.name}`;
+    if (turn && !turn.street) nameStreets();
+    arrowSign.textContent = turn ? ARROWS[turn.direction] : "⬆️";
+    headline.textContent = !turn ? "Keep going" : toTurn < 20 ? `${TURNS[turn.direction].slice(3)} now` : `In ${far(toTurn)}`;
+    detail.textContent = turn ? turnText(turn) : `${place.name} is ahead`;
+    const minutes = Math.max(1, Math.round(left * (me.pace ?? 0.013)));
+    eta.textContent = `${minutes} min`;
+    const clock = new Date(Date.now() + minutes * 60000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    rest.textContent = `${far(left)} · there by ${clock}`;
+    // each turn is spoken once on the way up and once at the corner
+    if (turn && toTurn < 20 && !turn.said) {
+      turn.said = turn.warned = true;
+      say(`${turnText(turn)} now.`);
+      navigator.vibrate?.(80);
+    } else if (turn && toTurn < 70 && !turn.warned) {
+      turn.warned = true;
+      say(`In ${spoken(toTurn)}, ${TURNS[turn.direction].slice(3).toLowerCase()}${turn.street ? ` onto ${turn.street}` : ""}.`);
+    }
     point();
   };
 
-  me.watch = navigator.geolocation.watchPosition((position) => {
-    const first = !me.at;
-    me.at = [position.coords.latitude, position.coords.longitude];
-    if (position.coords.heading != null && me.heading == null) me.heading = position.coords.heading;
-    me.dot?.setLatLng(me.at).addTo(me.map);
-    if (first) getRoute();
-    else {
-      me.map?.panTo(me.at);
-      // strayed well off the route: ask again, not more than twice a minute
-      const off = me.points && onRoute(me.points, me.at).off > 70;
-      if (off && Date.now() - me.asked > 30000) getRoute();
-    }
-    update();
-  }, () => { headline.textContent = "Allow location to walk with you."; }, { enableHighAccuracy: true, maximumAge: 2000 });
+  const locate = () => {
+    me.watch = navigator.geolocation.watchPosition((position) => {
+      const first = !me.at;
+      me.at = [position.coords.latitude, position.coords.longitude];
+      me.map?.me(me.at, me.heading);
+      if (first) getRoute();
+      else {
+        follow();
+        // strayed well off the route: ask again, not more than twice a minute
+        const off = me.points && onRoute(me.points, me.at).off > 70;
+        if (off && Date.now() - me.asked > 30000) getRoute();
+      }
+      update();
+    }, () => { headline.textContent = "Allow location to walk with you."; }, { enableHighAccuracy: true, maximumAge: 2000 });
+  };
 
   me.compass = (event) => {
     const heading = event.webkitCompassHeading ?? (event.absolute && event.alpha != null ? 360 - event.alpha : null);
     if (heading == null) return;
     me.heading = heading;
     point();
+    if (me.at) me.map?.me(me.at, heading);
+    // turn the map only for a real change, a few times a second at most
+    const turned = Math.abs(((heading - me.turned + 540) % 360) - 180);
+    if (turned > 6 && Date.now() - (me.spun ?? 0) > 250) {
+      me.turned = heading;
+      me.spun = Date.now();
+      follow(250);
+    }
   };
+  Promise.resolve(compass).then((granted) => {
+    if (walker !== me) return;
+    if (granted === "denied") status("Allow motion access so the map can turn with you.");
+    addEventListener("deviceorientation", me.compass);
+  });
 
   lens.onclick = async () => {
     if (box.classList.toggle("lens")) {
       lens.textContent = "🗺️ Map";
-      // iPhones ask for the compass, and only from a tap
-      const granted = await window.DeviceOrientationEvent?.requestPermission?.().catch(() => "denied");
-      if (granted === "denied") detail.textContent = "Allow motion access so the arrow can turn.";
-      addEventListener("deviceorientation", me.compass);
+      panel.hidden = true;
       try {
         me.stream ??= await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         video.srcObject = me.stream;
@@ -215,7 +355,21 @@ async function walkWith(place) {
       }
     } else {
       lens.textContent = "📷 Camera";
-      me.map?.invalidateSize();
+      me.map?.resize();
+      follow();
     }
   };
+
+  try {
+    me.map = await glMap(canvas, goal, dragged);
+  } catch (error) {
+    console.warn("Using the flat map:", error.message);
+    if (walker === me && window.L) {
+      canvas.replaceChildren();
+      me.map = flatMap(canvas, goal, dragged);
+    }
+  }
+  if (walker !== me) return me.map?.remove();
+  canvas.dataset.kind = me.map?.turns ? "turning" : "flat";
+  locate();
 }

@@ -107,7 +107,10 @@ def turns_in(points: list[tuple[float, float]], reach: float = 12) -> list[Turn]
         return math.degrees(math.atan2(east, b[0] - a[0]))
 
     found: list[tuple[float, float, int]] = []  # distance along, change, point
+    settled = 0.0  # distance up to which a jog has already been dealt with
     for i in range(1, len(points) - 1):
+        if along[i] < settled:
+            continue
         back = next((j for j in range(i - 1, -1, -1) if along[i] - along[j] >= reach), None)
         ahead = next((j for j in range(i + 1, len(points)) if along[j] - along[i] >= reach), None)
         if back is None or ahead is None:
@@ -118,6 +121,10 @@ def turns_in(points: list[tuple[float, float]], reach: float = 12) -> list[Turn]
             continue
         # one corner spans several points: keep the sharpest
         if found and along[i] - found[-1][0] < 2 * reach:
+            if change * found[-1][1] < 0:  # a jog: out and straight back is not two turns
+                found.pop()
+                settled = along[i] + 2 * reach
+                continue
             if abs(change) > abs(found[-1][1]):
                 found[-1] = (along[i], change, i)
             continue
