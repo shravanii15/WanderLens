@@ -28,6 +28,6 @@ jobs:
           docker run -d -p 8000:8000 wanderlens
           curl --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/api/health
           # every file the app shell needs must be inside the image
-          for path in $(grep -o '"/[^"]*"' src/wanderlens/static/sw.js | tr -d '"'); do
+          for path in $(grep '^const SHELL' src/wanderlens/static/sw.js | grep -o '"/[^"]*"' | tr -d '"'); do
             curl --fail --silent --output /dev/null "http://127.0.0.1:8000$path" || { echo "::error::missing $path"; exit 1; }
           done
