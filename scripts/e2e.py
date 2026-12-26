@@ -70,7 +70,9 @@ with sync_playwright() as p:
 
     page.click("#play-day")
     page.wait_for_selector("#player")
-    page.wait_for_function("document.querySelector('#player p')?.textContent.includes('First')", timeout=60_000)
+    page.wait_for_function(
+        "document.querySelector('#player p')?.textContent.includes('First')", timeout=60_000
+    )
     page.wait_for_timeout(2500)
     page.screenshot(path=OUT / "playing.png")
     page.click("#player >> text=Stop")
