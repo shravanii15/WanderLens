@@ -587,3 +587,47 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 #walk[data-mode="around"] .walk-goal { display: none; }
 .event { padding: 10px 14px; border-left: 4px solid #c0497a; border-radius: 12px; background: rgb(192 73 122 / .08); }
 .as-written { margin-bottom: 12px; font-size: .85rem; color: var(--muted); }
+
+/* Change my trip */
+.edit-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.edit-row > strong, .edit-row > small { display: block; }
+.edit-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.edit-tools > * { flex: 1; min-width: 44px; margin: 0; }
+.edit-tools button { min-height: 44px; padding: 8px 10px; }
+.edit-tools input[type=time] { min-width: 120px; }
+.edit-tools select { min-width: 92px; }
+.edit-add { margin: 8px 0; }
+.edit-save { position: sticky; bottom: 0; }
+
+/* Simple mode */
+#simple { position: fixed; inset: 0; z-index: 1050; overflow-y: auto; padding: calc(20px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom)); background: #fffaf3; color: #1d1410; }
+#simple h1 { font-size: 2.4rem; margin: 0 0 6px; text-align: center; }
+.big { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 560px; min-height: 92px; margin: 14px auto 0; padding: 16px 22px; box-sizing: border-box; border: 3px solid #1d1410; border-radius: 26px; background: #fff; color: #1d1410; font: inherit; font-size: 1.6rem; font-weight: 800; text-align: left; text-decoration: none; }
+.big i { font-style: normal; font-size: 2.4rem; }
+.big.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+#simple details { max-width: 560px; margin: 28px auto 0; }
+#simple details .big { min-height: 64px; border-width: 2px; font-size: 1.1rem; }
+.simple-note { font-size: 1.4rem; font-weight: 700; }
+.simple-input, body.simple #sheet input { font-size: 1.5rem; padding: 18px; }
+.big-result strong { font-size: 1.4rem; }
+.big-result small { font-size: 1rem; }
+/* bigger words and fewer buttons while walking */
+body.simple .walk-top strong { font-size: 1.9rem; }
+body.simple .walk-top small { font-size: 1.25rem; }
+body.simple .walk-dock .tool:not(.ink), body.simple .walk-style, body.simple .walk-spot { display: none; }
+
+/* A written itinerary */
+.agenda-day { margin: 18px 0 8px; }
+.agenda-about { white-space: pre-line; }
+.entry { display: grid; grid-template-columns: 70px 1fr; gap: 10px; }
+.entry.now { outline: 3px solid var(--accent); }
+.entry-time strong, .entry-time small { display: block; }
+.entry-time small { color: var(--muted); }
+.entry h4 { margin: 0 0 4px; font-size: 1.05rem; }
+.entry p { margin: 6px 0; }
+.entry .go { width: auto; display: inline-block; margin: 6px 6px 0 0; min-height: 40px; }
+.pre { white-space: pre-line; }
+.entry details summary, .extra summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+
+.tick { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+.tick input { width: auto; }

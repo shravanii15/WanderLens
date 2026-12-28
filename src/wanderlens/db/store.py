@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
+from wanderlens.agenda import Extra, Item
 from wanderlens.places import Place
 from wanderlens.planner import Event
 
@@ -25,6 +26,10 @@ class TripRecord(BaseModel):
     days: list[list[str]]
     times: dict[str, str] = {}
     events: list[Event] = []
+    # a fully written itinerary, when the trip came from one
+    agenda: list[Item] = []
+    about: list[str] = []
+    extras: list[Extra] = []
 
 
 class TooManyTrips(Exception):
@@ -101,7 +106,7 @@ class TripStore:
                 if not updated.rowcount:
                     return None
                 conn.execute("DELETE FROM plan_stops WHERE trip_id = %s", (trip_id,))
-            notes = trip.model_dump(include={"times", "events"})
+            notes = trip.model_dump(include={"times", "events", "agenda", "about", "extras"})
             conn.execute("UPDATE trips SET notes = %s WHERE trip_id = %s", (Jsonb(notes), trip_id))
             for day, ids in enumerate(trip.days):
                 for position, place_id in enumerate(ids):

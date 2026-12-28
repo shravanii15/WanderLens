@@ -150,16 +150,23 @@ with sync_playwright() as p:
     page.wait_for_selector("#status:has-text('Plan updated')", timeout=60_000)
     print("re-planned: True")
 
-    # reorder, save, reload
+    # change the trip: reorder, fix a time, add a flight and a day, one save
     page.click("#edit")
     first = page.inner_text(".stop strong >> nth=0")
-    page.click(".stop >> nth=0 >> button[aria-label$=later]")
-    page.wait_for_function(
-        "name => document.querySelector('.stop strong').textContent !== name", arg=first
-    )
-    print("reordered:", page.inner_text(".stop strong >> nth=0"))
-    page.click("#save")
+    page.click("#sheet button[aria-label$=later] >> nth=0")
+    page.fill("#sheet input[aria-label^='Time for'] >> nth=0", "11:15")
+    page.locator("#sheet input[aria-label^='Time for']").first.dispatch_event("change")
+    page.click("#sheet >> text=+ Flight or note >> nth=0")
+    page.fill("#sheet input[aria-label='Flight or note'] >> nth=0", "Flight AA 100 lands")
+    page.click("#sheet >> text=+ Add a day")
+    page.screenshot(path=OUT / "change.png")
+    page.click("#sheet >> text=Save changes")
     page.wait_for_function("document.querySelector('#save').textContent.includes('Saved')")
+    assert page.inner_text(".stop strong >> nth=0") != first
+    page.click("#day-chips >> text=All")
+    text = page.inner_text("#plan")
+    assert "Flight AA 100 lands" in text and "11:15" in text and "Your time" in text
+    print("changed and saved: True")
     page.reload()
     page.click("nav button[data-view=plan]")
     page.wait_for_selector("#plan h3")
@@ -388,5 +395,19 @@ with sync_playwright() as p:
     print("story:", on_foot.inner_text("#lens .lens-card").replace("\n", " | ")[:300])
     on_foot.click("#lens .lens-end")
     print("hero:", on_foot.inner_text("#today-hero").replace("\n", " | "))
+    # simple mode: few big buttons
+    on_foot.evaluate("() => openSimple()")
+    print("simple:", on_foot.inner_text("#simple").replace("\n", " | ")[:200])
+    on_foot.screenshot(path=OUT / "simple.png")
+    on_foot.click("#simple >> text=Take me somewhere")
+    on_foot.fill("#sheet .simple-input", "Bryant Park")
+    on_foot.click("#sheet >> text=Find it")
+    on_foot.wait_for_selector("#sheet .big-result", timeout=60_000)
+    on_foot.screenshot(path=OUT / "simple-find.png")
+    on_foot.click("#sheet >> text=Close")
+    on_foot.once("dialog", lambda d: d.accept())
+    on_foot.click("#simple >> text=For family")
+    on_foot.click("#simple >> text=Leave simple mode")
+    assert not on_foot.locator("#simple").count()
     print("page errors:", errors)
     browser.close()

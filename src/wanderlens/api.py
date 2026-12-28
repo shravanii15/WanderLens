@@ -14,12 +14,22 @@ from pydantic import BaseModel, Field, model_validator
 
 from wanderlens import fares
 from wanderlens.account import Accounts
+from wanderlens.agenda import MAX_ITEMS, Agenda, Extra, Item, read_agenda
 from wanderlens.db.accounts import AccountStore
 from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only, split_itinerary
 from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
-from wanderlens.planner import Event, OpenNow, Plan, build_plan, open_now, schedule
+from wanderlens.planner import (
+    Event,
+    OpenNow,
+    Plan,
+    build_plan,
+    follow_agenda,
+    minute_of,
+    open_now,
+    schedule,
+)
 from wanderlens.roads import RoadService
 from wanderlens.season import SeasonDay, WeatherService
 from wanderlens.transit import Journey, TransitService, Unavailable, Walk
@@ -38,7 +48,7 @@ class MentionsOut(BaseModel):
 
 
 class ItineraryIn(BaseModel):
-    text: str = Field(max_length=40_000)
+    text: str = Field(max_length=80_000)
 
 
 class ItineraryEvent(BaseModel):
@@ -57,6 +67,7 @@ class ItineraryDay(BaseModel):
 
 class ItineraryOut(BaseModel):
     days: list[ItineraryDay]
+    agenda: Agenda | None = None  # set for a fully written, timed itinerary
 
 
 class SearchIn(BaseModel):
@@ -136,10 +147,26 @@ class TripIn(BaseModel):
         default={}, max_length=25
     )
     events: list[Event] = Field(default=[], max_length=60)
+    agenda: list[Item] = Field(default=[], max_length=MAX_ITEMS)
+    about: list[Annotated[str, Field(max_length=600)]] = Field(default=[], max_length=7)
+    extras: list[Extra] = Field(default=[], max_length=10)
 
     @model_validator(mode="after")
     def limit_stops(self):
-        if sum(map(len, self.days)) > 25:
+        if self.agenda:
+            # the timetable is the one source of truth: the days follow from it
+            if any(item.day >= len(self.days) for item in self.agenda):
+                raise ValueError("Something is planned for a day the trip does not have.")
+            ordered = sorted(
+                (i for i in self.agenda if i.place_id),
+                key=lambda i: (i.day, minute_of(i.time) if i.time else 10_000),
+            )
+            days: list[list[str]] = [[] for _ in self.days]
+            for item in ordered:
+                if days[item.day][-1:] != [item.place_id]:
+                    days[item.day].append(item.place_id)
+            self.days, self.times, self.events = days, {}, []
+        if sum(map(len, self.days)) > (MAX_ITEMS if self.agenda else 25):
             raise ValueError("A trip can have at most 25 stops.")
         return self
 
@@ -153,6 +180,10 @@ class TripOut(BaseModel):
 def timed(trip: TripRecord | TripIn, places: list[Place]) -> TripOut:
     found = {p.place_id: p for p in places}
     hotel = found.get(trip.hotel_id)
+    if trip.agenda:
+        items, plan = follow_agenda(trip.agenda, trip.start_date, len(trip.days), found)
+        record = TripRecord(**{**trip.model_dump(), "agenda": items})
+        return TripOut(trip=record, hotel=hotel, plan=plan)
     plan = schedule(
         [[found[i] for i in day] for day in trip.days],
         trip.start_date,
@@ -269,7 +300,11 @@ def create_app(
 
     @app.post("/api/itinerary", response_model=ItineraryOut)
     async def itinerary(body: ItineraryIn):
-        return ItineraryOut(days=split_itinerary(body.text, dt.date.today()))
+        today = dt.date.today()
+        if written := read_agenda(body.text, today):
+            return ItineraryOut(days=[], agenda=written)
+        plain = body.text.replace("\t", " ").replace("\f", "\n")
+        return ItineraryOut(days=split_itinerary(plain, today))
 
     @app.post("/api/places/search", response_model=list[Place])
     async def search(body: SearchIn):

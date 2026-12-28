@@ -1,7 +1,7 @@
 "use strict";
 // Your page: sign in, settings, your places. When signed in, those follow you to any phone.
 
-const SYNC_KEYS = ["wanderlens-spots", "wanderlens-stamps", "wanderlens-caller", "wanderlens-voice", "wanderlens-map", "wanderlens-muted"];
+const SYNC_KEYS = ["wanderlens-spots", "wanderlens-stamps", "wanderlens-caller", "wanderlens-voice", "wanderlens-map", "wanderlens-muted", "wanderlens-family"];
 const SYNCED = "wanderlens-synced"; // what the account last saw, to spot changes made here
 
 let account = null;
@@ -160,7 +160,9 @@ function settingsCard() {
   map.onchange = () => localStorage.setItem("wanderlens-map", JSON.stringify({ ...mapChoice(), look: map.value }));
   const caller = field("Who the pretend call is from", "text", { value: callerName(), maxLength: 30 });
   caller.onchange = () => localStorage.setItem(CALLER, caller.value.trim() || "Mom");
-  return card(heading("Settings"), sounds, el("label", {}, "Walking map", map), el("label", {}, "Pretend call from", caller),
+  const simple = el("button", { className: "ghost", textContent: "👵 Simple mode: big buttons" });
+  simple.onclick = openSimple;
+  return card(heading("Settings"), simple, sounds, el("label", {}, "Walking map", map), el("label", {}, "Pretend call from", caller),
     el("label", {}, "Caller's voice", voiceRow()));
 }
 

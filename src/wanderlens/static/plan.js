@@ -3,7 +3,6 @@
 
 let map, layer;
 let focusDay = 0; // null shows every day
-let editing = false;
 
 const dayName = (iso, style = "long") => new Date(`${iso}T12:00`)
   .toLocaleDateString(undefined, { weekday: style, month: "short", day: "numeric" });
@@ -11,7 +10,6 @@ const dayName = (iso, style = "long") => new Date(`${iso}T12:00`)
 function setTrip(out, { tripId = null, shared = false, dirty = false } = {}) {
   Object.assign(state, { trip: out.trip, plan: out.plan, hotel: out.hotel ?? state.hotel, tripId, shared, dirty });
   focusDay = 0;
-  editing = false;
   stopPlaying();
   persist();
 }
@@ -43,23 +41,7 @@ async function makePlan() {
   if (saving) await saveTrip().catch((error) => status(`Not saved yet: ${error.message}`));
 }
 
-// Every manual change asks the server to re-time the days in the new order.
-async function change(days) {
-  const out = await api("POST", "/api/schedule", { ...state.trip, days });
-  const left = state.plan.skipped;
-  const keep = focusDay;
-  setTrip({ ...out, plan: { ...out.plan, skipped: left } }, { tripId: state.tripId, dirty: true });
-  focusDay = keep;
-  renderPlan();
-}
-
-function stopCard(stop, d, n) {
-  const move = (edit) => (event) => busy(event.target, async () => {
-    const days = structuredClone(state.trip.days);
-    edit(days);
-    await change(days);
-  });
-  const swap = (a, b) => move((days) => { [days[d][a], days[d][b]] = [days[d][b], days[d][a]]; });
+function stopCard(stop, d) {
   const verified = !/not verified/i.test(stop.hours_note);
   const photo = cover(stop.place);
   photo.append(el("figcaption", {}, el("span", { className: "time", textContent: `${stop.arrive} – ${stop.leave}` }),
@@ -77,18 +59,6 @@ function stopCard(stop, d, n) {
     ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
   const card = el("div", { className: "stop" }, photo, body);
   card.style.setProperty("--day", DAY_COLORS[d]);
-  if (editing && !state.shared) {
-    const up = el("button", { className: "ghost", textContent: "↑", ariaLabel: `Move ${stop.place.name} earlier`, disabled: n === 0 });
-    up.onclick = swap(n, n - 1);
-    const down = el("button", { className: "ghost", textContent: "↓", ariaLabel: `Move ${stop.place.name} later`, disabled: n === state.trip.days[d].length - 1 });
-    down.onclick = swap(n, n + 1);
-    const day = el("select", { ariaLabel: `Day for ${stop.place.name}` },
-      ...state.trip.days.map((_, i) => el("option", { value: i, textContent: `Day ${i + 1}`, selected: i === d })));
-    day.onchange = move((days) => { days[Number(day.value)].push(...days[d].splice(n, 1)); });
-    const remove = el("button", { className: "ghost", textContent: "✕", ariaLabel: `Remove ${stop.place.name}` });
-    remove.onclick = move((days) => { days[d].splice(n, 1); });
-    body.append(el("div", { className: "tools" }, up, down, day, remove));
-  }
   return card;
 }
 
@@ -114,7 +84,7 @@ function renderPlan() {
   $("share").hidden = !saving;
   $("edit").hidden = state.shared;
   $("replan").hidden = state.shared;
-  $("edit").textContent = editing ? "Done editing" : "Edit plan";
+  $("edit").textContent = "✏️ Change my trip";
   if (focusDay !== null && focusDay >= days.length) focusDay = 0;
 
   const chip = (label, value) => {
@@ -124,12 +94,15 @@ function renderPlan() {
   };
   $("day-chips").replaceChildren(...days.map((day, i) => chip(`Day ${i + 1}`, i)), chip("All", null));
 
-  const blocks = days.flatMap((day, d) => {
+  const written = !!state.trip.agenda?.length; // your own itinerary is laid out as you wrote it
+  $("written").hidden = written;
+  $("replan").hidden = state.shared || written;
+  const blocks = written ? agendaBlocks(days) : days.flatMap((day, d) => {
     if (focusDay !== null && focusDay !== d) return [];
     const items = day.stops.flatMap((stop, n) => [
       ...(stop.travel_mode ? [el("div", { className: "leg",
         textContent: `About ${stop.travel_minutes} min ${stop.travel_mode === "walk" ? "on foot" : "by transit or taxi"}${rushHour(day.date, stop) ? " · rush hour, allow extra" : ""}` })] : []),
-      stopCard(stop, d, n),
+      stopCard(stop, d),
     ]);
     const directions = link(day.stops.length ? mapsLink(day.stops) : "", "Open this day in Google Maps");
     directions.className = "directions";
@@ -227,7 +200,7 @@ function drawMap(days) {
 // Choose days and order again, so a changed forecast can move outdoor places.
 async function replan() {
   // times from your own itinerary are not ours to rearrange
-  if (Object.keys(state.trip.times ?? {}).length) return status("This plan follows the times in your itinerary. Use Edit plan to change it.");
+  if (Object.keys(state.trip.times ?? {}).length) return status("This plan follows the times in your itinerary. Use Change my trip.");
   if (!confirm("Re-plan this trip? Your own ordering will be replaced.")) return;
   const ids = [...state.trip.days.flat(), ...state.plan.skipped.map((s) => s.place.place_id)];
   const plan = await api("POST", "/api/plan", {
@@ -347,7 +320,7 @@ $("written").onclick = () => showItinerary();
 $("play-day").onclick = () => playDay(focusDay ?? 0);
 $("day-movie").onclick = () => makeMovie(focusDay ?? 0);
 $("replan").onclick = (e) => busy(e.target, replan);
-$("edit").onclick = () => { editing = !editing; renderPlan(); };
+$("edit").onclick = () => openEditor();
 $("start-new").onclick = () => show("new");
 for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => show(tab.dataset.view);
 

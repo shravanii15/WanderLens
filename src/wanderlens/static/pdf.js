@@ -4,32 +4,40 @@
 
 const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/";
 
+// The page as it looks: one row per visual line, a tab between columns, a form feed between pages.
 async function pdfText(file) {
   const pdfjs = await import(`${PDFJS}pdf.min.mjs`);
   pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
-  let text = "";
-  for (let n = 1; n <= Math.min(doc.numPages, 15); n++) {
+  const pages = [];
+  for (let n = 1; n <= Math.min(doc.numPages, 30); n++) {
     const { items } = await (await doc.getPage(n)).getTextContent();
-    // words that sit at the same height belong to the same line
-    let line = "", height = null;
-    for (const item of items) {
-      if (height !== null && Math.abs(item.transform[5] - height) > 3) { text += `${line}\n`; line = ""; }
-      line += item.str;
-      height = item.transform[5];
+    const words = items.filter((item) => item.str.trim())
+      .map((item) => ({ text: item.str, x: item.transform[4], y: item.transform[5], width: item.width }))
+      .sort((a, b) => b.y - a.y);
+    const rows = [];
+    for (const word of words) {
+      // words that sit at about the same height belong to the same line
+      if (rows.length && rows.at(-1).y - word.y <= 4) rows.at(-1).words.push(word);
+      else rows.push({ y: word.y, words: [word] });
     }
-    text += `${line}\n`;
+    pages.push(rows.map((row) => row.words.sort((a, b) => a.x - b.x).reduce((line, word, i, all) => {
+      const gap = i ? word.x - (all[i - 1].x + all[i - 1].width) : 0;
+      return line + (gap > 9 ? "\t" : gap > 1 ? " " : "") + word.text;
+    }, "")).join("\n"));
   }
-  return text;
+  return pages.join("\f");
 }
 
-async function readItinerary(file) {
+// replacing: the saved trip this PDF takes the place of
+async function readItinerary(file, replacing = null) {
   fx.work("scan", "Reading your itinerary", "Opened on your phone");
   let found;
   try {
     const text = await pdfText(file).catch(() => { throw new Error("Could not open that PDF."); });
     if (!text.trim()) throw new Error("That PDF is a picture, with no text in it. Add screenshots of it instead.");
-    found = await api("POST", "/api/itinerary", { text: text.slice(0, 40000) });
+    found = await api("POST", "/api/itinerary", { text: text.slice(0, 80000) });
+    if (found.agenda) return await readAgenda(found.agenda, replacing);
     if (!found.days.length) throw new Error("No place names found in that PDF.");
     const city = $("city").value;
     let number = 0;
@@ -47,11 +55,11 @@ async function readItinerary(file) {
   } finally {
     fx.done();
   }
-  checkItinerary(found);
+  checkItinerary(found, replacing);
 }
 
 // Nothing is taken on trust: every match can be changed or left out before the plan is made.
-function checkItinerary(found) {
+function checkItinerary(found, replacing) {
   const box = openSheet("Your itinerary, day by day");
   const start = el("input", { type: "date", ariaLabel: "First day", value: found.days[0].date ?? $("start").value });
   const rows = found.days.flatMap((day, d) => [el("h3", { textContent: day.title || (day.date ? dayName(day.date) : `Day ${d + 1}`) }),
@@ -96,7 +104,8 @@ function checkItinerary(found) {
     const trip = { city: $("city").value, start_date: start.value, pace: $("pace").value, hotel_id: state.hotel?.place_id ?? null, days, times, events };
     const out = await api("POST", "/api/schedule", trip);
     $("sheet")?.remove();
-    setTrip(out, { dirty: true });
+    season = { key: "", days: [] };
+    setTrip(out, { tripId: replacing, dirty: true });
     show("plan");
     if (saving) await saveTrip().catch((error) => status(`Not saved yet: ${error.message}`));
     await loadSeason(state.plan.days);

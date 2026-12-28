@@ -146,8 +146,9 @@ class PlaceService:
             for place in await asyncio.to_thread(self.store.load_places, missing):
                 self._remember(place)
             missing = [i for i in ids if i not in self._places]
-        if missing:
-            for item in await self._get("/lookup", {"osm_ids": ",".join(missing[:50])}):
+        # OpenStreetMap takes 50 ids at a time, and a long itinerary has more
+        for at in range(0, len(missing), 50):
+            for item in await self._get("/lookup", {"osm_ids": ",".join(missing[at : at + 50])}):
                 if place := parse_place(item):
                     self._remember(place)
         return [self._places[i] for i in ids if i in self._places]

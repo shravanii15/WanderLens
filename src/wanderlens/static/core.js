@@ -88,7 +88,9 @@ document.addEventListener("click", (event) => {
   const call = event.target.closest?.('a[href^="tel:"]');
   if (!call) return;
   const number = call.getAttribute("href").slice(4);
-  if (!window.confirm(`Call ${number} now?\n\nThis rings real emergency services. Only continue if you need help.`)) event.preventDefault();
+  const question = call.dataset.person ? `Call ${call.dataset.person} now?`
+    : `Call ${number} now?\n\nThis rings real emergency services. Only continue if you need help.`;
+  if (!window.confirm(question)) event.preventDefault();
 }, true);
 
 // What to tell someone when the phone only knows roughly where it is.

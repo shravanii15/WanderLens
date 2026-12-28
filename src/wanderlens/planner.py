@@ -11,6 +11,7 @@ from opening_hours import OpeningHours
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from pydantic import BaseModel, Field
 
+from wanderlens.agenda import Item
 from wanderlens.places import Place
 
 PACE = {"relaxed": (600, 1080), "balanced": (570, 1170), "packed": (540, 1260)}
@@ -332,6 +333,65 @@ def schedule(
 
 def _clock(minutes: int) -> str:
     return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
+
+
+def minute_of(clock: str) -> int:
+    """Minutes into the day. Before 3 AM counts as the end of the night, not the morning."""
+    minutes = int(clock[:2]) * 60 + int(clock[3:])
+    return minutes + 24 * 60 if minutes < 3 * 60 else minutes
+
+
+def follow_agenda(
+    items: list[Item], start_date: dt.date, days: int, places: dict[str, Place]
+) -> tuple[list[Item], Plan]:
+    """The traveller's own timetable: put in time order, with clashes pointed out.
+
+    Nothing is moved or re-timed here.
+    """
+    ordered: list[Item] = []
+    result = []
+    for d in range(days):
+        today = sorted(
+            (i for i in items if i.day == d),
+            key=lambda i: minute_of(i.time) if i.time else 10_000,
+        )
+        stops: list[Stop] = []
+        before: Item | None = None
+        free = 9 * 60
+        here: Place | None = None
+        for item in today:
+            start = minute_of(item.time) if item.time else free
+            end = minute_of(item.end) if item.end else start + 60
+            end += 24 * 60 if end < start else 0
+            place = places.get(item.place_id) if item.place_id else None
+            minutes, mode = (
+                travel((here.lat, here.lon), (place.lat, place.lon))
+                if here and place and place.place_id != here.place_id
+                else (0, None)
+            )
+            warning = ""
+            if before and item.time and start < free:
+                warning = f"Overlaps with {before.title}"[:200]
+            elif before and item.time and minutes > start - free + 10:
+                warning = f"About {minutes} min to get here, but only {start - free} min free"
+            ordered.append(item.model_copy(update={"warning": warning}))
+            if place:
+                stops.append(
+                    Stop(
+                        place=place,
+                        arrive=_clock(start),
+                        leave=_clock(end),
+                        travel_minutes=minutes,
+                        travel_mode=mode,
+                        hours_note="From your itinerary",
+                        warning=warning or None,
+                        fixed=bool(item.time),
+                    )
+                )
+                here = place
+            before, free = item, end
+        result.append(Day(date=start_date + dt.timedelta(days=d), stops=stops))
+    return ordered, Plan(days=result, skipped=[])
 
 
 class OpenNow(BaseModel):
