@@ -12,6 +12,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 
 from wanderlens.places import Place
+from wanderlens.planner import Event
 
 MAX_TRIPS_PER_USER = 50
 
@@ -22,6 +23,8 @@ class TripRecord(BaseModel):
     pace: str
     hotel_id: str | None = None
     days: list[list[str]]
+    times: dict[str, str] = {}
+    events: list[Event] = []
 
 
 class TooManyTrips(Exception):
@@ -98,6 +101,8 @@ class TripStore:
                 if not updated.rowcount:
                     return None
                 conn.execute("DELETE FROM plan_stops WHERE trip_id = %s", (trip_id,))
+            notes = trip.model_dump(include={"times", "events"})
+            conn.execute("UPDATE trips SET notes = %s WHERE trip_id = %s", (Jsonb(notes), trip_id))
             for day, ids in enumerate(trip.days):
                 for position, place_id in enumerate(ids):
                     conn.execute(
@@ -134,6 +139,7 @@ class TripStore:
             pace=row["pace"],
             hotel_id=row["hotel_id"],
             days=days,
+            **row["notes"],
         )
         return record, [Place(**p["data"]) for p in places]
 

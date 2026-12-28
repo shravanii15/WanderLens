@@ -585,3 +585,5 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 .walk-bar .around-chip.on { background: #2a1f1c; color: #fff; }
 .walk-bar .around-safety { flex: 1; }
 #walk[data-mode="around"] .walk-goal { display: none; }
+.event { padding: 10px 14px; border-left: 4px solid #c0497a; border-radius: 12px; background: rgb(192 73 122 / .08); }
+.as-written { margin-bottom: 12px; font-size: .85rem; color: var(--muted); }

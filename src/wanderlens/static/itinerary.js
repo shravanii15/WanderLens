@@ -71,7 +71,7 @@ function writeDay(day, d) {
     if (here) {
       let step = travelStep(here, stop.place, free ?? arrive - 60, weekday, newYork);
       let leave = arrive - step.total - 10;
-      if (free != null && leave < free) leave = free;
+      if (free != null && leave < free && !stop.fixed) leave = free;
       // lunch goes between two stops, when the middle of the day falls there
       if (!lunched && free != null && free >= 690 && free < 900) {
         lines.push({ kind: "meal", icon: "🍜", time: hhmm(free), title: "Lunch", text: "About 45 minutes. Pick somewhere close by before moving on.", url: search("lunch", here), link: "Find lunch nearby" });
@@ -84,7 +84,7 @@ function writeDay(day, d) {
       lines.push({ time: hhmm(leave), title: n === 0 ? `Leave ${here.name}` : `Go to ${stop.place.name}`, kind: "move", from: here, to: stop.place, walk: step.walk, icon: step.icon, chips: step.chips, text: step.text, url: step.url, link: "Directions" });
       free = leave + step.total;
     }
-    const start = Math.max(arrive, free ?? arrive);
+    const start = stop.fixed ? arrive : Math.max(arrive, free ?? arrive);
     const length = mins(stop.leave) - arrive + (arrive > mins(stop.leave) ? 1440 : 0);
     lines.push({
       kind: "stop", place: stop.place, icon: EMOJI[stop.place.category] ?? "📍", chips: [`${length} min`, closing(stop.hours_note)],
@@ -102,6 +102,10 @@ function writeDay(day, d) {
     rides += step.walk ? 0 : 1;
     lines.push({ kind: "move", icon: "🏨", from: here, to: hotel, walk: step.walk, chips: step.chips, time: hhmm(leave), title: `Head back to ${hotel.name}`, text: `${step.text} Back by about ${hhmm(leave + step.total)}.`, url: step.url, link: "Directions" });
   }
+  for (const event of day.events ?? []) {
+    const at = event.time ? lines.findIndex((line) => line.time > event.time) : 0;
+    lines.splice(at < 0 ? lines.length : at, 0, { kind: "event", icon: "✈️", time: event.time ?? "", title: event.text, text: "" });
+  }
   return {
     title: `Day ${d + 1}: ${dayName(day.date)}`, weather, heads, lines, about, number: d + 1, date: day.date,
     fares: newYork && rides ? `Public transport for the day: about $${rides * 3} for ${plural(rides, "ride")}.` : "",
@@ -118,8 +122,8 @@ const sky = (about) => !about || about.high == null ? "🗓️" : (about.rain_ch
 
 function lineView(line, date) {
   const chips = el("div", { className: "chips-row" }, ...(line.chips ?? []).map((chip) => el("span", { textContent: chip })));
-  const action = link(line.url, line.link);
-  action.className = "act";
+  const action = line.url ? link(line.url, line.link) : "";
+  if (action) action.className = "act";
   if (line.kind === "move") {
     return el("div", { className: `tl tl-move${line.now ? " now" : ""}` }, el("i", { textContent: line.icon }),
       el("div", {}, el("small", {}, el("time", { textContent: line.time }), ` ${line.title}`), chips,

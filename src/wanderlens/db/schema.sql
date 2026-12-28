@@ -76,3 +76,6 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_account ON sessions (account_id);
+
+-- times and flights taken from an uploaded itinerary
+ALTER TABLE trips ADD COLUMN IF NOT EXISTS notes jsonb NOT NULL DEFAULT '{}';

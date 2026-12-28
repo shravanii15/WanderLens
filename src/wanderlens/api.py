@@ -19,7 +19,7 @@ from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only, split_itinerary
 from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
-from wanderlens.planner import OpenNow, Plan, build_plan, open_now, schedule
+from wanderlens.planner import Event, OpenNow, Plan, build_plan, open_now, schedule
 from wanderlens.roads import RoadService
 from wanderlens.season import SeasonDay, WeatherService
 from wanderlens.transit import Journey, TransitService, Unavailable, Walk
@@ -41,10 +41,18 @@ class ItineraryIn(BaseModel):
     text: str = Field(max_length=40_000)
 
 
+class ItineraryEvent(BaseModel):
+    time: str | None
+    text: str
+
+
 class ItineraryDay(BaseModel):
     title: str
     date: dt.date | None
     places: list[str]
+    times: list[str | None]
+    events: list[ItineraryEvent]
+    written: list[str]
 
 
 class ItineraryOut(BaseModel):
@@ -124,6 +132,11 @@ class TripIn(BaseModel):
     hotel_id: PlaceId | None = None
     days: list[list[PlaceId]] = Field(min_length=1, max_length=7)
 
+    times: dict[PlaceId, Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]] = Field(
+        default={}, max_length=25
+    )
+    events: list[Event] = Field(default=[], max_length=60)
+
     @model_validator(mode="after")
     def limit_stops(self):
         if sum(map(len, self.days)) > 25:
@@ -141,7 +154,12 @@ def timed(trip: TripRecord | TripIn, places: list[Place]) -> TripOut:
     found = {p.place_id: p for p in places}
     hotel = found.get(trip.hotel_id)
     plan = schedule(
-        [[found[i] for i in day] for day in trip.days], trip.start_date, trip.pace, hotel
+        [[found[i] for i in day] for day in trip.days],
+        trip.start_date,
+        trip.pace,
+        hotel,
+        trip.times,
+        trip.events,
     )
     return TripOut(trip=TripRecord(**trip.model_dump()), hotel=hotel, plan=plan)
 

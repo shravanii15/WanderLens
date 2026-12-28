@@ -65,6 +65,7 @@ function stopCard(stop, d, n) {
   photo.append(el("figcaption", {}, el("span", { className: "time", textContent: `${stop.arrive} – ${stop.leave}` }),
     el("strong", { textContent: stop.place.name })));
   const body = el("div", { className: "stop-body" },
+    ...(stop.fixed ? [el("span", { className: "badge ok", textContent: "Your time" }), " "] : []),
     el("span", { className: verified ? "badge ok" : "badge", textContent: stop.hours_note }));
   if (stop.warning) body.append(" ", el("span", { className: "badge warn", textContent: stop.warning }));
   const nearby = el("div", { className: "near-row" }, el("span", { textContent: "Near here:" }), ...ALONG.map(([mark, label, filter]) => {
@@ -135,7 +136,8 @@ function renderPlan() {
     return [el("div", {},
       el("h3", { textContent: dayName(day.date) }),
       seasonCard(day.date),
-      ...(items.length ? items : [el("p", { className: "card hint", textContent: "Nothing planned. A free day." })]),
+      ...eventCards(day),
+      ...(items.length || day.events?.length ? items : [el("p", { className: "card hint", textContent: "Nothing planned. A free day." })]),
       ...(day.stops.length ? [ticketButton(d), directions] : []))];
   });
   if (skipped.length) {
@@ -146,6 +148,10 @@ function renderPlan() {
   drawMap(days);
   loadSeason(days);
 }
+
+// flights, trains and check-ins, word for word
+const eventCards = (day) => (day.events ?? []).map((event) =>
+  el("p", { className: "card event" }, el("strong", { textContent: event.time ? `✈️ ${event.time} ` : "✈️ " }), event.text));
 
 // Weather, holidays and weekends for the trip dates, fetched once per trip and city.
 let season = { key: "", days: [] };
@@ -220,6 +226,8 @@ function drawMap(days) {
 
 // Choose days and order again, so a changed forecast can move outdoor places.
 async function replan() {
+  // times from your own itinerary are not ours to rearrange
+  if (Object.keys(state.trip.times ?? {}).length) return status("This plan follows the times in your itinerary. Use Edit plan to change it.");
   if (!confirm("Re-plan this trip? Your own ordering will be replaced.")) return;
   const ids = [...state.trip.days.flat(), ...state.plan.skipped.map((s) => s.place.place_id)];
   const plan = await api("POST", "/api/plan", {

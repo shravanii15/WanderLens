@@ -187,6 +187,9 @@ function tripCountdown() {
   if (days >= 0 && days <= 3 && state.plan && !$("pop") && firstToday("trip")) {
     notify("🧳", days === 0 ? `${city} starts today!` : `${city} in ${days} ${days === 1 ? "day" : "days"}`, "Tap to look over your plan.", () => show("plan"));
   }
+  const todayDate = localNow().split("T")[0];
+  const due = state.plan?.days.find((day) => day.date === todayDate)?.events ?? [];
+  if (due.length && !$("pop") && firstToday("event")) notify("✈️", "Today in your itinerary", due[0].text, () => show("plan"));
   $("today-trip").textContent = days === 0 ? `🧳 Your ${city} trip starts today!` : `🧳 ${city} in ${days} ${days === 1 ? "day" : "days"}`;
 }
 

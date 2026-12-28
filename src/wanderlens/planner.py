@@ -9,7 +9,7 @@ import math
 
 from opening_hours import OpeningHours
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from wanderlens.places import Place
 
@@ -49,11 +49,22 @@ class Stop(BaseModel):
     travel_mode: str | None
     hours_note: str
     warning: str | None = None
+    # the time came from the traveller's own itinerary
+    fixed: bool = False
+
+
+class Event(BaseModel):
+    """A flight, train or check-in, word for word from the itinerary."""
+
+    day: int = Field(ge=0, le=6)
+    time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    text: str = Field(max_length=200)
 
 
 class Day(BaseModel):
     date: dt.date
     stops: list[Stop]
+    events: list[Event] = []
 
 
 class Skipped(BaseModel):
@@ -260,8 +271,13 @@ def schedule(
     start_date: dt.date,
     pace: str = "balanced",
     hotel: Place | None = None,
+    times: dict[str, str] | None = None,
+    events: list[Event] | None = None,
 ) -> Plan:
-    """Time the stops in the order the user chose, warning about anything that clashes."""
+    """Time the stops in the order the user chose, warning about anything that clashes.
+
+    A stop with a time of its own is never moved; a clash is reported instead.
+    """
     day_start, day_end = PACE[pace]
     result = []
     for d, places in enumerate(ordered):
@@ -275,7 +291,17 @@ def schedule(
             visit = VISIT_MINUTES.get(place.category, DEFAULT_VISIT)
             windows = open_windows(place.opening_hours, date)
             note, warning = "Hours not verified", None
-            if windows is not None:
+            given = (times or {}).get(place.place_id)
+            if given:
+                wanted = int(given[:2]) * 60 + int(given[3:])
+                if stops and wanted < arrive:
+                    warning = "Tight: you may arrive late for this"
+                arrive = wanted
+                if windows is not None:
+                    note = "OpenStreetMap hours"
+                    if not any(o <= arrive < c for o, c in windows):
+                        warning = "May be closed at your time. Check before you go"
+            elif windows is not None:
                 fits = next(((o, c) for o, c in windows if max(arrive, o) + visit <= c), None)
                 if fits:
                     arrive = max(arrive, fits[0])
@@ -283,7 +309,7 @@ def schedule(
                 else:
                     note = "OpenStreetMap hours"
                     warning = "Closed at this time" if windows else "Closed on this day"
-            if not warning and arrive + visit > day_end:
+            if not given and not warning and arrive + visit > day_end:
                 warning = "Runs past the end of your day"
             stops.append(
                 Stop(
@@ -294,11 +320,13 @@ def schedule(
                     travel_mode=mode,
                     hours_note=note,
                     warning=warning,
+                    fixed=bool(given),
                 )
             )
             now = arrive + visit
             here = (place.lat, place.lon)
-        result.append(Day(date=date, stops=stops))
+        today = sorted((e for e in events or [] if e.day == d), key=lambda e: e.time or "")
+        result.append(Day(date=date, stops=stops, events=today))
     return Plan(days=result, skipped=[])
 
 

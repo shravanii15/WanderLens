@@ -109,3 +109,13 @@ def test_google_takes_over_an_unproven_password(store, monkeypatch):
     assert squatter.get("/api/account").json()["account"] is None
     body = {"email": address, "password": "correct horse"}
     assert squatter.post("/api/account/login", json=body, headers=OTHER).status_code == 401
+
+
+def test_itinerary_times_and_flights_are_saved(trip_client):  # noqa: F811
+    headers = {"X-Device-Key": "t" * 40}
+    event = {"day": 0, "time": "06:05", "text": "Flight AA 2451 departs 6:05 AM"}
+    body = {**TRIP, "times": {"N1": "15:00"}, "events": [event]}
+    trip_id = trip_client.post("/api/trips", json=body, headers=headers).json()["trip_id"]
+    out = trip_client.get(f"/api/trips/{trip_id}", headers=headers).json()
+    assert out["plan"]["days"][0]["stops"][0]["arrive"] == "15:00"
+    assert out["plan"]["days"][0]["events"] == [event] and out["trip"]["times"] == {"N1": "15:00"}

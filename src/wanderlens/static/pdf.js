@@ -36,11 +36,11 @@ async function readItinerary(file) {
     const total = found.days.reduce((sum, day) => sum + day.places.length, 0);
     for (const day of found.days) {
       const matches = [];
-      for (const query of day.places) {
+      for (const [n, query] of day.places.entries()) {
         fx.work("radar", `Finding ${query}`, `${++number} of ${total} on OpenStreetMap`);
         const options = await api("POST", "/api/places/search", { query, city });
         const chosen = options.length && options[0].confidence >= 0.6 ? options[0].place_id : "";
-        matches.push({ query, options, chosen });
+        matches.push({ query, options, chosen, time: day.times[n] });
       }
       day.matches = matches;
     }
@@ -54,24 +54,46 @@ async function readItinerary(file) {
 function checkItinerary(found) {
   const box = openSheet("Your itinerary, day by day");
   const start = el("input", { type: "date", ariaLabel: "First day", value: found.days[0].date ?? $("start").value });
-  const rows = found.days.flatMap((day, d) => [el("h3", { textContent: day.title || `Day ${d + 1}` }),
+  const rows = found.days.flatMap((day, d) => [el("h3", { textContent: day.title || (day.date ? dayName(day.date) : `Day ${d + 1}`) }),
+    ...day.events.map((event) => el("p", { className: "event", textContent: `✈️ ${event.text}` })),
     ...day.matches.map((match) => {
-      if (!match.options.length) return el("p", { className: "hint", textContent: `✕ ${match.query}: not found on the map` });
+      const written = `In your PDF: ${match.time ? `${match.time} ` : ""}${match.query}`;
+      if (!match.options.length) return el("p", { className: "hint", textContent: `✕ ${written}: not found on the map` });
       const pick = el("select", { ariaLabel: `Match for ${match.query}` },
         el("option", { value: "", textContent: "Leave this one out" }),
         ...match.options.map((p) => el("option", { value: p.place_id, textContent: `${p.name}: ${shortAddress(p)}` })));
       pick.value = match.chosen;
       pick.onchange = () => { match.chosen = pick.value; };
-      return el("label", { className: "read-line" }, el("small", { textContent: `In your PDF: ${match.query}` }), pick);
-    })]);
+      return el("label", { className: "read-line" }, el("small", { textContent: written }), pick);
+    }),
+    el("details", { className: "as-written" }, el("summary", { textContent: "Everything written for this day" }),
+      ...day.written.map((line) => el("p", { textContent: line })))]);
   const make = el("button", { textContent: "Lay it out for me" });
   make.onclick = () => busy(make, async () => {
-    const days = found.days.map((day) => [...new Set(day.matches.map((m) => m.chosen).filter(Boolean))]);
-    const count = days.flat().length;
-    if (!count) throw new Error("Pick at least one place.");
-    if (count > MAX_PLACES) throw new Error(`Keep it to ${MAX_PLACES} places. Leave ${count - MAX_PLACES} out.`);
     if (!start.value) throw new Error("Choose your first day.");
-    const trip = { city: $("city").value, start_date: start.value, pace: $("pace").value, hotel_id: state.hotel?.place_id ?? null, days };
+    // dated days go on their dates, leaving free days between; the rest follow on
+    let next = 0;
+    const placed = found.days.map((day) => {
+      const after = day.date ? Math.round((new Date(`${day.date}T12:00`) - new Date(`${start.value}T12:00`)) / 86400000) : -1;
+      const at = after >= next ? after : next;
+      next = at + 1;
+      return { at, day };
+    });
+    if (next > 7) throw new Error("A trip can be at most 7 days. Check the first day.");
+    const days = Array.from({ length: next }, () => []);
+    const times = {}, events = [], used = new Set();
+    for (const { at, day } of placed) {
+      events.push(...day.events.map((event) => ({ ...event, day: at })));
+      for (const match of day.matches) {
+        if (!match.chosen || used.has(match.chosen)) continue;
+        used.add(match.chosen);
+        days[at].push(match.chosen);
+        if (match.time) times[match.chosen] = match.time;
+      }
+    }
+    if (!used.size && !events.length) throw new Error("Pick at least one place.");
+    if (used.size > MAX_PLACES) throw new Error(`Keep it to ${MAX_PLACES} places. Leave ${used.size - MAX_PLACES} out.`);
+    const trip = { city: $("city").value, start_date: start.value, pace: $("pace").value, hotel_id: state.hotel?.place_id ?? null, days, times, events };
     const out = await api("POST", "/api/schedule", trip);
     $("sheet")?.remove();
     setTrip(out, { dirty: true });
