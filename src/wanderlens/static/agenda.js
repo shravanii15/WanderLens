@@ -84,12 +84,18 @@ const realWords = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word)
 async function pinFor(item, city) {
   const { number, queries } = waysToAsk(item);
   let seen = [], answered = false;
+  const area = /\b(\d{3})\d{2}\b/.exec(item.where)?.[1];
+  const elsewhere = (p) => {
+    const found = /\b(\d{3})\d{2}\b/.exec(p.address)?.[1];
+    return Boolean(area && found && found !== area);
+  };
   for (const query of queries) {
     const options = await searchPlace(query, city);
     if (!options) continue;
     answered = true;
     const words = realWords(query);
-    const good = options.find((p) => number
+    const near = options.filter((p) => !elsewhere(p));
+    const good = near.find((p) => number
       ? new RegExp(`(^|[^0-9])${number}([^0-9]|$)`).test(p.address)
       : p.confidence >= 0.6 || realWords(p.name).some((word) => words.includes(word)));
     if (good) return { options, chosen: good.place_id };
