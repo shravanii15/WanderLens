@@ -29,6 +29,8 @@ async function voiceAnswer(words) {
   const noPlan = { say: "You have no trip coming up. Upload an itinerary or make a plan first." };
 
   if (/\blost\b/.test(text)) return { say: "Stay calm. I am opening the lost screen.", action: ["I'm lost", openLost], run: true };
+  const change = await helperAnswer(words);
+  if (change) return change;
   if (/\b(next|after this|up now)\b/.test(text)) {
     if (!day) return noPlan;
     if (!day.next) return { say: "That was the last thing for today." };
@@ -68,7 +70,9 @@ async function voiceAnswer(words) {
     if (!place) return { say: `I could not find ${wanted}. Try the street name.` };
     return { say: `I found ${place.name}. Tap to go.`, action: [`Go to ${place.name}`, () => simpleGo(place)] };
   }
-  return { say: "You can ask: what's next, read my day, take me home, take me to a place, or find food, a toilet or a pharmacy." };
+  const [known] = answersTo(text);
+  if (known) return { say: known[2], action: known[3] ? [known[3], known[4]] : null };
+  return { say: "You can ask what is next, say where to go, or change your plan: move dinner to 8 pm, I'm 30 minutes late, add coffee at 10 am, delete the museum, undo." };
 }
 
 // An iPhone only speaks later if it has spoken once during a tap.
@@ -93,12 +97,15 @@ function openVoice() {
     const out = await voiceAnswer(words).catch(() => ({ say: "Something went wrong. Try again." }));
     reply.textContent = out.say;
     say(out.say);
-    if (!out.action) return;
-    const [label, run] = out.action;
-    const go = el("button", { textContent: label });
-    const act = () => { $("sheet")?.remove(); run(); };
-    go.onclick = act;
-    extra.replaceChildren(go);
+    const offers = out.actions ?? (out.action ? [out.action] : []);
+    if (!offers.length) return;
+    const buttons = offers.map(([label, run]) => {
+      const button = el("button", { textContent: label });
+      button.onclick = () => { $("sheet")?.remove(); run(); };
+      return button;
+    });
+    extra.replaceChildren(...buttons);
+    const [go] = buttons, act = go.onclick;
     if (out.run) setTimeout(() => { if (go.isConnected) act(); }, 1800);
   };
 
@@ -117,7 +124,7 @@ function openVoice() {
     ear.start();
   };
   input.onkeydown = (event) => { if (event.key === "Enter" && input.value.trim()) { wakeVoice(); ask(input.value.trim()); } };
-  const chips = el("div", { className: "voice-chips" }, ...["What's next?", "Read my day", "Take me home", "I'm hungry", "Find a toilet"].map((words) => {
+  const chips = el("div", { className: "voice-chips" }, ...["What's next?", "I'm 30 minutes late", "Read my day", "Take me home", "I'm hungry", "Find a toilet"].map((words) => {
     const chip = el("button", { className: "ghost", textContent: words });
     chip.onclick = () => { wakeVoice(); ask(words); };
     return chip;

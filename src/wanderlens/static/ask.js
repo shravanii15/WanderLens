@@ -23,11 +23,16 @@ const ANSWERS = [
   ["lens camera magic point around", "What is Magic Lens?", "Point your phone around you to see what is in each direction and hear about it.", "Open Magic Lens", () => openLens()],
   ["movie video photo memories film", "How do I make a trip movie?", "Open Trip Movie on Today, add your photos, then tap Film my day.", "Open Today", goTo("today", "movie")],
   ["weather rain festival holiday season", "Do plans follow the weather and holidays?", "Yes. Each day shows the forecast and holidays we know of, and rainy days change the order.", "Open Plan", goTo("plan")],
-  ["notification alert sound mute quiet", "Will it notify me?", "Pop-ups and sounds work while the app is open. It cannot notify you when it is closed.", null, null],
+  ["notification alert sound mute quiet", "Will it notify me?", "Pop-ups and sounds work while the app is open. For alerts when it is closed, open your plan in Safari, tap Remind me and add the events to your calendar.", null, null],
   ["privacy data location stored safe secure", "What happens to my data?", "Home, stamps, photos and recordings stay on your phone. Saved trips are kept in our database under a secret key. Your location is only used to work out answers.", null, null],
   ["cost free pay money subscription", "Is it free?", "Yes. WanderLens is free. Transport and tickets cost what they cost.", null, null],
   ["install app home screen iphone icon update", "How do I put it on my home screen?", "In Safari tap Share, then Add to Home Screen. When an update is ready, tap the button that appears.", null, null],
   ["country city india usa where work", "Where does it work?", "The US and India. Some extras, like fares and airport guides, are New York only for now.", null, null],
+  ["not working broken error stuck frozen slow loading wrong", "Something is not working", "Check your internet, close the app and open it again. The first opening after a quiet spell can take a minute. Your trip stays saved.", null, null],
+  ["search unavailable openstreetmap pin missing found", "A place is not found or has no pin", "The free map search can be busy. Wait a few minutes and try again, try the street address, or use Find it in Google Maps.", null, null],
+  ["location gps precise blue dot", "My location is wrong", "Open iPhone Settings, Privacy and Security, Location Services, Safari Websites, and turn on Precise Location. Step outside for a better signal.", null, null],
+  ["blank white map tiles", "The map is blank", "Check your internet, zoom out a little, or try another map style.", null, null],
+  ["undo change edit move delete add late plan assistant", "How do I change my plan?", "Say or type it here: move dinner to 8 pm, I'm 30 minutes late, add coffee at 10 am tomorrow, delete the museum, or undo. It asks before changing anything.", null, null],
 ];
 
 const SMALL = new Set("a an the i my me is it do how can what where when to of in on for and or does with you your there this".split(" "));
@@ -46,11 +51,14 @@ function answersTo(question) {
 function openAsk() {
   const results = openSheet("Ask WanderLens");
   const talk = el("div", { className: "ask-talk" });
-  const input = el("input", { placeholder: "Ask about the app", ariaLabel: "Your question", autocomplete: "off" });
+  const input = el("input", { placeholder: "Ask, or say a change", ariaLabel: "Your question", autocomplete: "off" });
   const send = el("button", { textContent: "Ask" });
-  const reply = (question) => {
+  const reply = async (question) => {
     if (!question.trim()) return;
-    const found = answersTo(question);
+    // a change or question about the trip first, then help with the app, then directions
+    let done = await helperAnswer(question).catch(() => null);
+    const found = done ? [] : answersTo(question);
+    if (!done && !found.length) done = await voiceAnswer(question).catch(() => null);
     const cards = found.map(([, asked, text, label, open]) => {
       const card = el("div", { className: "ask-answer" }, el("strong", { textContent: asked }), el("p", { textContent: text }));
       if (open) {
@@ -60,15 +68,24 @@ function openAsk() {
       }
       return card;
     });
+    if (done) {
+      const card = el("div", { className: "ask-answer" }, el("p", { textContent: done.say }));
+      for (const [label, run] of done.actions ?? (done.action ? [done.action] : [])) {
+        const action = el("button", { className: "ghost", textContent: label });
+        action.onclick = () => { $("sheet")?.remove(); run(); };
+        card.append(action);
+      }
+      cards.push(card);
+    }
     talk.replaceChildren(el("p", { className: "ask-you", textContent: question }),
       ...(cards.length ? cards : [el("div", { className: "ask-answer" }, el("p", { textContent: "I only know about using WanderLens, and I have no answer for that. Try one of these." }))]));
     input.value = "";
   };
   send.onclick = () => reply(input.value);
   input.onkeydown = (event) => { if (event.key === "Enter") send.click(); };
-  const starters = [1, 2, 5, 4].map((n) => {
-    const chip = el("button", { className: "ghost", textContent: ANSWERS[n][1] });
-    chip.onclick = () => reply(ANSWERS[n][1]);
+  const starters = ["What's next?", "I'm 30 minutes late", "Something is not working", ANSWERS[2][1]].map((words) => {
+    const chip = el("button", { className: "ghost", textContent: words });
+    chip.onclick = () => reply(words);
     return chip;
   });
   results.replaceChildren(talk, el("div", { className: "ask-row" }, input, send), el("div", { className: "ask-chips" }, ...starters));
