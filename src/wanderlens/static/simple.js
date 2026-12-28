@@ -68,7 +68,7 @@ function simpleSearch() {
   box.replaceChildren(input, talk, go, results);
 }
 
-function setFamily() {
+function setFamily(after) {
   const box = openSheet("Who should you call?");
   const name = el("input", { value: family()?.name ?? "", placeholder: "Name, for example Priya", ariaLabel: "Family name", maxLength: 30 });
   const phone = el("input", { type: "tel", value: family()?.phone ?? "", placeholder: "Phone number", ariaLabel: "Family phone number", maxLength: 20 });
@@ -79,6 +79,7 @@ function setFamily() {
     localStorage.setItem(FAMILY, JSON.stringify({ name: name.value.trim(), phone: number }));
     $("sheet")?.remove();
     if ($("simple")) openSimple();
+    if (typeof after === "function") after();
   };
   box.replaceChildren(name, phone, save);
 }
@@ -108,7 +109,7 @@ function openSimple() {
     el("h1", { textContent: "Where to?" }),
     simpleButton("🏠", "Take me home", simpleHome),
     simpleButton("🗺️", "Take me somewhere", simpleSearch),
-    simpleButton("🎙️", "Ask out loud", openVoice), call, send, emergency, setup));
+    simpleButton("🆘", "I'm lost", openLost, "danger"), simpleButton("🎙️", "Ask out loud", openVoice), call, send, emergency, setup));
   // the emergency number follows where the phone is: India has 112
   here().then(([lat, lon]) => {
     if (!(lat > 6 && lat < 36 && lon > 68 && lon < 98)) return;

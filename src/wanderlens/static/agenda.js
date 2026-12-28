@@ -9,38 +9,74 @@ const asClock = (total) => {
 };
 const shortClock = (clock) => new Date(`2000-01-01T${clock}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-// The free search is shared, so a long list waits its turn and tries once more when told to.
+// The free search is shared and a phone may doze, so a failed lookup waits and tries again.
+// null means it never got an answer, which is not the same as finding nothing.
 async function searchPlace(query, city) {
-  const ask = () => api("POST", "/api/places/search", { query: query.slice(0, 120), city });
-  try {
-    return await ask();
-  } catch (error) {
-    if (!/Too many/.test(error.message)) return [];
-    await new Promise((done) => setTimeout(done, 20000));
-    return ask().catch(() => []);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await api("POST", "/api/places/search", { query: query.slice(0, 120), city });
+    } catch (error) {
+      await new Promise((done) => setTimeout(done, /Too many/.test(error.message) ? 20000 : 2000));
+    }
   }
+  return null;
 }
 
-async function readAgenda(agenda, replacing) {
-  const city = $("city").value;
+// An upload half done is kept on the phone, and picks up where it stopped.
+const DRAFT = "wanderlens-draft";
+const keepDraft = (draft) => { try { localStorage.setItem(DRAFT, JSON.stringify(draft)); } catch { /* full or private */ } };
+const dropDraft = () => localStorage.removeItem(DRAFT);
+
+async function readAgenda(agenda, replacing, city = $("city").value) {
+  $("city").value = city;
   const seen = new Map(); // the same address is looked up once
-  fx.work("radar", "Placing everything on the map", "A long itinerary takes about a minute");
+  keepDraft({ agenda, replacing, city });
+  fx.work("radar", "Placing everything on the map", "A long itinerary takes a minute or two. You can close the app and come back.");
+  let failures = 0;
   try {
     for (const [n, item] of agenda.items.entries()) {
-      const query = item.where || item.title;
+      if (failures >= 4) break;
+      if (item.options) continue;
+      const query = `${item.where}|${item.title}`;
       if (!seen.has(query)) {
         fx.work("radar", `Finding ${item.title}`, `${n + 1} of ${agenda.items.length} on OpenStreetMap`);
-        let options = await searchPlace(query, city);
-        const byAddress = !!item.where && options.length > 0;
-        if (!options.length && item.where) options = await searchPlace(item.title, city);
-        seen.set(query, { options, chosen: options.length && (byAddress || options[0].confidence >= 0.6) ? options[0].place_id : "" });
+        const found = await pinFor(item, city);
+        failures = found ? 0 : failures + 1;
+        if (!found) continue;
+        seen.set(query, found);
       }
       Object.assign(item, structuredClone(seen.get(query)));
+      keepDraft({ agenda, replacing, city });
     }
   } finally {
     fx.done();
   }
+  for (const item of agenda.items) {
+    item.options ??= [];
+    item.chosen ??= "";
+  }
   checkAgenda(agenda, replacing);
+}
+
+function resumeDraft() {
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT)); } catch { /* unreadable: ignore it */ }
+  if (draft?.agenda?.items) readAgenda(draft.agenda, draft.replacing, draft.city).catch((error) => status(error.message));
+}
+
+// A street number pins an address best. A street corner does not, so there the name goes first.
+async function pinFor(item, city) {
+  const numbered = /(^|, )\d+[A-Za-z]? [A-Za-z0-9]/.test(item.where);
+  const corner = item.where.includes("&");
+  const name = item.title.replace(/\s*Christmas spot$/i, "");
+  const tries = (corner && !numbered ? [name, item.where] : [item.where, name]).filter(Boolean);
+  for (const [n, query] of tries.entries()) {
+    const options = await searchPlace(query, city);
+    if (!options) return null;
+    const trusted = query === item.where || options[0]?.confidence >= 0.6;
+    if (options.length && (trusted || n === tries.length - 1)) return { options, chosen: trusted ? options[0].place_id : "" };
+  }
+  return { options: [], chosen: "" };
 }
 
 // Nothing is taken on trust: each pin can be changed or removed before the plan is made.
@@ -62,12 +98,15 @@ function checkAgenda(agenda, replacing) {
     if (!start.value) throw new Error("Choose your first day.");
     const items = agenda.items.map(({ options, chosen, warning, ...item }) => ({ ...item, place_id: chosen || null }));
     const count = Math.max(...items.map((item) => item.day)) + 1;
+    const stay = items.find((item) => item.place_id && /check.?in/i.test(item.title));
+    if (stay) state.hotel = agenda.items.flatMap((item) => item.options).find((p) => p.place_id === stay.place_id) ?? state.hotel;
     const trip = {
       city: $("city").value, start_date: start.value, pace: $("pace").value, hotel_id: state.hotel?.place_id ?? null,
       days: Array.from({ length: count }, () => []), agenda: items, about: agenda.about.slice(0, count), extras: agenda.extras,
     };
     const out = await api("POST", "/api/schedule", trip);
     $("sheet")?.remove();
+    dropDraft();
     season = { key: "", days: [] };
     setTrip(out, { tripId: replacing, dirty: true });
     show("plan");
@@ -75,8 +114,15 @@ function checkAgenda(agenda, replacing) {
     notify("✅", "Your itinerary is in", "Use Change my trip whenever plans move.");
   });
   const pinned = agenda.items.filter((item) => item.chosen).length;
+  const again = el("button", { className: "ghost", textContent: "Search again for the ones with no pin", hidden: pinned === agenda.items.length });
+  again.onclick = () => {
+    for (const item of agenda.items) if (!item.chosen) { delete item.options; delete item.chosen; }
+    $("sheet")?.remove();
+    readAgenda(agenda, replacing).catch((error) => status(error.message));
+  };
   box.replaceChildren(el("p", { className: "hint", textContent: `${agenda.items.length} things found, ${pinned} placed on the map. Check the pins, then the first day.` }),
-    start, ...rows, make);
+    again, start, ...rows, make,
+    el("button", { className: "text-button danger", textContent: "Throw this upload away", onclick: () => { if (confirm("Throw this upload away?")) { dropDraft(); $("sheet")?.remove(); } } }));
 }
 
 function entryCard(item, place, date) {
@@ -116,18 +162,34 @@ function agendaBlocks(days) {
 }
 
 // Change a written itinerary: every entry on one screen, on a copy, with one Save.
+const EDITING = "wanderlens-edit";
+function unsaved() {
+  try { return JSON.parse(localStorage.getItem(EDITING)); } catch { return null; }
+}
+
 function editAgenda() {
-  const draft = structuredClone({
+  let draft = structuredClone({
     start_date: state.trip.start_date, count: state.trip.days.length,
     agenda: state.trip.agenda, about: state.trip.about ?? [],
   });
   const before = JSON.stringify(draft);
+  const kept = unsaved();
+  if (kept?.before === before) {
+    draft = kept.draft;
+    status("Your unsaved changes are back.");
+  }
   const box = openSheet("Change my trip");
   const sheet = $("sheet");
   sheet.onclick = null; // a stray tap beside the sheet must not lose changes
   sheet.querySelector(".sheet-head button").onclick = () => {
-    if (JSON.stringify(draft) === before || confirm("Leave without saving your changes?")) sheet.remove();
+    if (JSON.stringify(draft) !== before && !confirm("Leave without saving your changes?")) return;
+    localStorage.removeItem(EDITING);
+    sheet.remove();
   };
+  const keep = () => {
+    if (JSON.stringify(draft) !== before) localStorage.setItem(EDITING, JSON.stringify({ before, draft }));
+  };
+  sheet.addEventListener("change", keep);
   let shift = true;
   let open = null; // the entry being edited
 
@@ -221,6 +283,7 @@ function editAgenda() {
       };
       if (!trip.agenda.length) throw new Error("Keep at least one thing in the trip.");
       const out = await api("POST", "/api/schedule", trip);
+      localStorage.removeItem(EDITING);
       sheet.remove();
       season = { key: "", days: [] };
       setTrip(out, { tripId: state.tripId, dirty: true });
@@ -235,6 +298,9 @@ function editAgenda() {
       el("label", { className: "tick" }, together, " When I move a start time, move the rest of that day too"),
       ...days, more, save);
     sheet.querySelector(".sheet-body").scrollTop = scroll;
+    keep();
   }
   draw();
 }
+
+resumeDraft();

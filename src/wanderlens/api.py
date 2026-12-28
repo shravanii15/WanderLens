@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from wanderlens import fares
 from wanderlens.account import Accounts
-from wanderlens.agenda import MAX_ITEMS, Agenda, Extra, Item, read_agenda
+from wanderlens.agenda import MAX_ITEMS, Agenda, Extra, Item, plain_symbols, read_agenda
 from wanderlens.db.accounts import AccountStore
 from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
 from wanderlens.extract import extract_mentions, is_link_only, split_itinerary
@@ -303,7 +303,7 @@ def create_app(
         today = dt.date.today()
         if written := read_agenda(body.text, today):
             return ItineraryOut(days=[], agenda=written)
-        plain = body.text.replace("\t", " ").replace("\f", "\n")
+        plain = plain_symbols(body.text).replace("\t", " ").replace("\f", "\n")
         return ItineraryOut(days=split_itinerary(plain, today))
 
     @app.post("/api/places/search", response_model=list[Place])

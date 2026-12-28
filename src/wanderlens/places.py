@@ -6,6 +6,7 @@ cached results, and no search-as-you-type.
 """
 
 import asyncio
+import logging
 import os
 import re
 import time
@@ -14,8 +15,10 @@ from difflib import SequenceMatcher
 import httpx
 from pydantic import BaseModel
 
+log = logging.getLogger(__name__)
 BASE_URL = "https://nominatim.openstreetmap.org"
 USER_AGENT = os.getenv("WANDERLENS_USER_AGENT", "WanderLens/0.1 (personal trip planner)")
+BACKUP_URL = "https://photon.komoot.io"  # the same OpenStreetMap data, also free
 ID_PATTERN = re.compile(r"^[NWR]\d{1,15}$")
 CACHE_LIMIT = 2000
 
@@ -74,21 +77,84 @@ def parse_place(item: dict) -> Place | None:
     )
 
 
+def from_photon(feature: dict) -> dict:
+    """A backup search result, in the shape the main search gives."""
+    found = feature.get("properties", {})
+    lon, lat = feature["geometry"]["coordinates"]
+    street = " ".join(filter(None, (found.get("housenumber"), found.get("street"))))
+    name = found.get("name") or street
+    keys = ("district", "city", "state", "postcode", "country")
+    parts = [name, street, *(found.get(k) for k in keys)]
+    return {
+        "osm_type": {"N": "node", "W": "way", "R": "relation"}.get(found.get("osm_type")),
+        "osm_id": found.get("osm_id"),
+        "lat": lat,
+        "lon": lon,
+        "name": name,
+        "display_name": ", ".join(dict.fromkeys(p for p in parts if p)),
+        "type": found.get("osm_value"),
+    }
+
+
 class PlaceService:
     def __init__(
-        self, client: httpx.AsyncClient | None = None, min_interval: float = 1.1, store=None
+        self,
+        client: httpx.AsyncClient | None = None,
+        min_interval: float = 1.1,
+        store=None,
+        backup: httpx.AsyncClient | None = None,
     ):
         self.store = store  # optional database cache shared across restarts
         self.client = client or httpx.AsyncClient(
             base_url=BASE_URL, headers={"User-Agent": USER_AGENT}, timeout=15
         )
         self.min_interval = min_interval
+        # a test that brings its own client does not reach out to the real backup
+        self.backup = backup or (
+            None
+            if client
+            else httpx.AsyncClient(
+                base_url=BACKUP_URL, headers={"User-Agent": USER_AGENT}, timeout=8
+            )
+        )
+        self._down_until = 0.0
         self._lock = asyncio.Lock()
         self._last = 0.0
         self._searches: dict[str, list[Place]] = {}
         self._places: dict[str, Place] = {}
 
     async def _get(self, path: str, params: dict) -> list[dict]:
+        # Nominatim sometimes refuses a shared server's address; searching carries on elsewhere
+        searching = path == "/search" and self.backup is not None
+        if searching and time.monotonic() < self._down_until:
+            try:
+                return await self._get_backup(params)
+            except httpx.HTTPError:
+                return await self._get_main(path, params)
+        try:
+            return await self._get_main(path, params)
+        except httpx.HTTPError:
+            if not searching:
+                raise
+            self._down_until = time.monotonic() + 600
+            return await self._get_backup(params)
+
+    async def _get_backup(self, params: dict) -> list[dict]:
+        query = {"q": params["q"], "limit": params.get("limit", 4), "lang": "en"}
+        if params.get("bounded"):
+            west, north, east, south = params["viewbox"].split(",")
+            query["bbox"] = f"{west},{south},{east},{north}"
+        async with self._lock:
+            for wait in (self.min_interval, self.min_interval * 3):
+                await asyncio.sleep(max(0.0, self._last + wait - time.monotonic()))
+                response = await self.backup.get("/api/", params=query)
+                self._last = time.monotonic()
+                if response.status_code != 429:
+                    break
+        response.raise_for_status()
+        return [from_photon(feature) for feature in response.json().get("features", [])]
+
+    async def _get_main(self, path: str, params: dict) -> list[dict]:
         async with self._lock:
             wait = self._last + self.min_interval - time.monotonic()
             if wait > 0:
@@ -112,6 +178,8 @@ class PlaceService:
     ) -> list[Place]:
         area = f"{near[0]:.1f},{near[1]:.1f}" if near else ""
         key = f"{query.strip().lower()}|{city.strip().lower()}|{area}"
+        if key not in self._searches and self.store:
+            await self._recall(key, query)
         if key not in self._searches:
             items = []
             if near:
@@ -136,7 +204,30 @@ class PlaceService:
             if len(self._searches) >= CACHE_LIMIT:
                 self._searches.pop(next(iter(self._searches)))
             self._searches[key] = sorted(places, key=lambda p: -p.confidence)
+            if self.store and places:
+                # kept, so a plan made from them still works after the server has slept
+                try:
+                    await asyncio.to_thread(self.store.save_places, places)
+                    ids = [place.place_id for place in places]
+                    await asyncio.to_thread(self.store.save_search, key, ids)
+                except Exception:
+                    log.warning("Could not keep the search results", exc_info=True)
         return self._searches[key]
+
+    async def _recall(self, key: str, query: str) -> None:
+        """A search answered before is answered again from the database."""
+        try:
+            ids = await asyncio.to_thread(self.store.load_search, key)
+            found = {p.place_id: p for p in await asyncio.to_thread(self.store.load_places, ids)}
+        except Exception:
+            log.warning("Could not read an earlier search", exc_info=True)
+            return
+        if not ids or any(i not in found for i in ids):
+            return
+        for place in found.values():
+            place.confidence = max(similarity(query, n) for n in [place.name, *place.other_names])
+            self._remember(place)
+        self._searches[key] = sorted(found.values(), key=lambda p: -p.confidence)
 
     async def lookup(self, ids: list[str]) -> list[Place]:
         """Return places for OSM ids, refetching any the cache has lost."""

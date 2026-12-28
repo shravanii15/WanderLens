@@ -73,6 +73,22 @@ class TripStore:
                     (place.place_id, Jsonb(place.model_dump(exclude={"confidence"}))),
                 )
 
+    def save_search(self, key: str, ids: list[str]) -> None:
+        with self._session() as conn:
+            conn.execute(
+                "INSERT INTO searches (key, ids) VALUES (%s, %s) "
+                "ON CONFLICT (key) DO UPDATE SET ids = excluded.ids, found_at = now()",
+                (key, ids),
+            )
+
+    def load_search(self, key: str) -> list[str]:
+        with self._session() as conn:
+            row = conn.execute(
+                "SELECT ids FROM searches WHERE key = %s AND found_at > now() - interval '14 days'",
+                (key,),
+            ).fetchone()
+        return row["ids"] if row else []
+
     def load_places(self, ids: list[str]) -> list[Place]:
         with self._session() as conn:
             rows = conn.execute(

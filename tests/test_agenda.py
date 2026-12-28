@@ -58,3 +58,8 @@ def test_times_are_put_in_order_and_clashes_said_not_fixed():
     assert [i.title for i in ordered] == ["Walk", "Coffee", "Home"]
     assert ordered[1].warning == "Overlaps with Walk" and ordered[1].time == "09:30"
     assert [s.arrive for s in plan.days[0].stops] == ["09:00"] and not plan.days[1].stops
+
+
+def test_a_font_with_its_own_colon_and_arrow_is_still_read():
+    own = TEXT.replace(":00", "\ue09200").replace(":30", "\ue09230").replace("\u2192", "\ue1d7")
+    assert read_agenda(own, dt.date(2026, 12, 27)) == read_agenda(TEXT, dt.date(2026, 12, 27))

@@ -41,13 +41,34 @@ function deviceKey() {
 async function api(method, path, body) {
   const headers = { "X-Device-Key": deviceKey() };
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+  // asking twice is harmless for these; making a new trip or account twice is not
+  const again = method === "GET" || method === "PUT" || /^\/api\/(schedule|plan|season|itinerary|route|transit|walk|drive|open)/.test(path);
+  let response;
+  for (let attempt = 0; ; attempt++) {
+    const last = !again || attempt >= 3;
+    try {
+      response = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+      if (last || ![502, 503, 504].includes(response.status)) break;
+    } catch (error) {
+      if (last || !navigator.onLine) throw error;
+    }
+    status("Waking up the server, one moment…");
+    await new Promise((done) => setTimeout(done, 2000 * (attempt + 1)));
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(typeof error.detail === "string" ? error.detail : "Something went wrong.");
   }
   return response.status === 204 ? null : response.json();
 }
+
+// Anything unexpected is said plainly; the trip on the phone is untouched.
+window.addEventListener("unhandledrejection", (event) => {
+  if (event.reason instanceof TypeError && !navigator.onLine) status("No connection. Your trip is still here.");
+});
+window.addEventListener("error", (event) => {
+  if (event.error) status("Something went wrong there. Your trip is safe. Close and reopen if it stays.");
+});
 
 async function busy(button, task) {
   button.disabled = true;

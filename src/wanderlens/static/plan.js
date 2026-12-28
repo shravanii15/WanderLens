@@ -142,11 +142,25 @@ async function loadSeason(days) {
 async function fetchSeason(key, first, days) {
   try {
     season.days = await api("POST", "/api/season", { at: [first.lat, first.lon], start_date: days[0].date, days: days.length });
+    await liveForecast(first, season.days);
   } catch {
     season.key = ""; // try again next time the plan is shown
     return;
   }
   if (season.key === key) renderPlan();
+}
+
+async function liveForecast(at, days) {
+  if (days.every((day) => day.kind === "forecast")) return;
+  const query = new URLSearchParams({ latitude: at.lat.toFixed(3), longitude: at.lon.toFixed(3), timezone: "auto",
+    forecast_days: 16, daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max" });
+  const data = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`).then((r) => r.json()).catch(() => null);
+  for (const day of days) {
+    const i = data?.daily?.time.indexOf(day.date) ?? -1;
+    if (i < 0 || data.daily.temperature_2m_max[i] == null) continue;
+    Object.assign(day, { kind: "forecast", high: data.daily.temperature_2m_max[i], low: data.daily.temperature_2m_min[i],
+      rain_chance: data.daily.precipitation_probability_max[i] });
+  }
 }
 
 const degrees = (c) => `${Math.round(c * 9 / 5 + 32)}°F / ${Math.round(c)}°C`;
@@ -267,21 +281,54 @@ async function renderTrips() {
   }));
 }
 
+// Every timed thing in the trip, in one shape, whichever kind of plan it is.
+function timedThings() {
+  const when = (date, clock) => {
+    // before 3 AM belongs to the night before, so it is the next calendar day
+    const day = new Date(`${date}T12:00Z`);
+    if (clock < "03:00") day.setUTCDate(day.getUTCDate() + 1);
+    return `${day.toISOString().slice(0, 10)}T${clock}`;
+  };
+  return state.plan.days.flatMap((day, d) => (state.trip.agenda?.length
+    ? state.trip.agenda.filter((item) => item.day === d && item.time).map((item) => ({
+      title: item.title, start: when(day.date, item.time), end: item.end && when(day.date, item.end), where: item.where,
+      notes: [item.details, item.then && `Then: ${item.then}`].filter(Boolean).join("\n") }))
+    : day.stops.map((s) => ({
+      title: s.place.name, start: when(day.date, s.arrive), end: when(day.date, s.leave), where: s.place.address, notes: s.place.source_url }))));
+}
+
+// The phone's own calendar rings even with this app closed, which a web app cannot do.
 function exportCalendar() {
-  const stamp = (date, time) => `${date.replaceAll("-", "")}T${time.replace(":", "")}00`;
+  const stamp = (at) => `${at.replace(/[-:]/g, "")}00`; // no time zone: the clock where you are
   const escape = (text) => text.replace(/([\\;,])/g, "\\$1").replace(/\n/g, "\\n");
   const now = new Date().toISOString().replace(/[-:]|\.\d{3}/g, "");
-  const events = state.plan.days.flatMap((day) => day.stops.map((s) => [
-    "BEGIN:VEVENT", `UID:${day.date}-${s.place.place_id}@wanderlens`, `DTSTAMP:${now}`,
-    `DTSTART:${stamp(day.date, s.arrive)}`, `DTEND:${stamp(day.date, s.leave)}`,
-    `SUMMARY:${escape(s.place.name)}`, `LOCATION:${escape(s.place.address)}`,
-    `DESCRIPTION:${escape(s.place.source_url)}`, "END:VEVENT",
-  ].join("\r\n")));
+  const events = timedThings().map((thing, n) => [
+    "BEGIN:VEVENT", `UID:${state.trip.start_date}-${n}@wanderlens`, `DTSTAMP:${now}`,
+    `DTSTART:${stamp(thing.start)}`, ...(thing.end && thing.end > thing.start ? [`DTEND:${stamp(thing.end)}`] : []),
+    `SUMMARY:${escape(thing.title)}`, `LOCATION:${escape(thing.where)}`, `DESCRIPTION:${escape(thing.notes)}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escape(thing.title)}`, "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT",
+  ].join("\r\n"));
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//WanderLens//EN", ...events, "END:VCALENDAR", ""].join("\r\n");
   const anchor = el("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "wanderlens.ics" });
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 }
+
+// While the app is open, the next thing is announced a quarter of an hour ahead.
+function remind() {
+  if (!state.plan || state.shared || document.hidden) return;
+  const now = Date.parse(localNow());
+  for (const thing of timedThings()) {
+    const minutes = Math.round((Date.parse(thing.start) - now) / 60000);
+    const key = `wanderlens-told-${thing.start}-${thing.title}`;
+    if (minutes < 0 || minutes > 15 || sessionStorage.getItem(key)) continue;
+    sessionStorage.setItem(key, "1");
+    notify("⏰", minutes ? `In ${minutes} min: ${thing.title}` : `Now: ${thing.title}`, thing.where || "Tap to see your plan.", () => show("plan"));
+    return;
+  }
+}
+setInterval(remind, 60000);
+document.addEventListener("visibilitychange", () => setTimeout(remind, 1500));
 
 async function start() {
   let saved = {};
@@ -296,8 +343,16 @@ async function start() {
   setStep(state.matches.length ? state.step : 1);
   loadHome().catch(() => status("Ideas could not load."));
 
-  saving = await api("GET", "/api/config").then((c) => c.saving).catch(() => false);
   const shareId = new URLSearchParams(location.search).get("share");
+  // open on your trip while one is coming up or running, Today otherwise
+  const today = new Date().toLocaleDateString("en-CA");
+  const home = () => (state.plan?.days.some((day) => day.date >= today) ? "plan" : "today");
+  // the screens' own code is in the files after this one, so wait for them before drawing
+  await new Promise((done) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", done) : done()));
+  if (!shareId) open(home());
+
+  const had = !!state.plan;
+  await connect();
   if (shareId) {
     try {
       const out = await api("GET", `/api/shared/${encodeURIComponent(shareId)}`);
@@ -305,11 +360,59 @@ async function start() {
       return show("plan");
     } catch (error) {
       status(error.message);
+      return open(home());
     }
   }
-  // open on your day, not on a form: the plan while that trip is running, Today otherwise
-  const today = new Date().toLocaleDateString("en-CA");
-  show(state.plan?.days.some((day) => day.date === today) ? "plan" : "today");
+  await restoreTrip();
+  if (!had && state.plan) open("plan");
+  else if (state.plan && !$("view-plan").hidden) renderPlan(); // the Save button now knows the server
+  saveLater();
+}
+
+// A broken copy on the phone is set aside once, and the saved trip comes back from the server.
+function open(view) {
+  try {
+    show(view);
+    sessionStorage.removeItem("wanderlens-reset");
+  } catch (error) {
+    if (sessionStorage.getItem("wanderlens-reset")) throw error;
+    sessionStorage.setItem("wanderlens-reset", "1");
+    localStorage.setItem("wanderlens-broken", localStorage.getItem("wanderlens") ?? "");
+    localStorage.removeItem("wanderlens");
+    location.reload();
+  }
+}
+
+async function connect() {
+  saving = await api("GET", "/api/config").then((c) => c.saving).catch(() => saving);
+}
+
+// A save that failed for want of signal is tried again when the app is back.
+let retrying = false;
+async function saveLater() {
+  if (retrying || document.hidden) return;
+  retrying = true;
+  try {
+    if (!saving) await connect();
+    if (saving && state.dirty && state.trip && !state.shared) await saveTrip();
+  } catch { /* still no signal: next time */ } finally {
+    retrying = false;
+  }
+}
+window.addEventListener("online", saveLater);
+document.addEventListener("visibilitychange", () => (document.hidden ? persist() : saveLater()));
+navigator.storage?.persist?.().catch(() => {});
+
+// A phone can forget what a web app kept. The newest saved trip is brought back from the server.
+async function restoreTrip() {
+  if (!saving || state.plan || state.shared) return;
+  try {
+    const [latest] = await api("GET", "/api/trips");
+    if (!latest) return;
+    const out = await api("GET", `/api/trips/${latest.trip_id}`);
+    state.hotel = out.hotel;
+    setTrip(out, { tripId: latest.trip_id });
+  } catch { /* offline: there is nothing to bring back yet */ }
 }
 
 $("make").onclick = (e) => busy(e.target, makePlan);

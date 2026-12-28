@@ -118,7 +118,7 @@
           <div class="quick">
             <button id="save"></button>
             <button id="share">Share</button>
-            <button id="calendar">Calendar</button>
+            <button id="calendar">🔔 Remind me</button>
           </div>
         </header>
         <p id="shared-note" class="card" hidden>A friend shared this trip with you.</p>
@@ -146,6 +146,7 @@
         <p class="brand"><img src="/static/logo.svg" alt="">Wander<i>Lens</i></p>
         <h1>Help me now</h1>
         <p>What do you need?</p>
+        <button class="lost-button">🆘 I'm lost</button>
         <button id="how" class="text-button">How WanderLens works</button>
         <button id="ask" class="ghost">💬 Ask WanderLens</button>
         <button class="live-map ghost">🧭 Live map around me</button>
@@ -181,7 +182,7 @@
     </div>
 
     <div id="view-today" hidden>
-      <div class="top-bar"><button class="avatar" aria-label="Your page">👤</button></div>
+      <div class="top-bar"><button class="lost-button small">🆘 I'm lost</button><button class="avatar" aria-label="Your page">👤</button></div>
       <div id="today-hero" class="today-hero">
         <i class="falling" aria-hidden="true"></i>
         <header>
@@ -261,6 +262,7 @@
   <script src="/static/editor.js"></script>
   <script src="/static/agenda.js"></script>
   <script src="/static/voice.js"></script>
+  <script src="/static/lost.js"></script>
   <script src="/static/opener.js"></script>
   <script src="/static/account.js"></script>
   <script src="/static/simple.js"></script>

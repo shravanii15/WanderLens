@@ -68,9 +68,18 @@ def _day_date(number: int, first: dt.date) -> int | None:
     return None
 
 
+# Some fonts draw their colon and arrow with symbols of their own, which carry no meaning as text.
+_DIGIT_COLON = re.compile(r"(?<=\d)[\ue000-\uf8ff\ua789\u2236](?=\d\d)")
+_OWN_ARROW = re.compile(r"(?<![^\s])[\ue000-\uf8ff](?=\s)")
+
+
+def plain_symbols(text: str) -> str:
+    return _OWN_ARROW.sub("\u2192", _DIGIT_COLON.sub(":", text))
+
+
 def read_agenda(text: str, today: dt.date) -> Agenda | None:
     """None when the text is not written this way, so the simple reader can have it."""
-    pages = text.split("\f")
+    pages = plain_symbols(text).split("\f")
     first = next((date for row in _rows(pages[0]) if (date := date_in(row, today))), None)
 
     found: list[dict] = []
@@ -111,8 +120,15 @@ def read_agenda(text: str, today: dt.date) -> Agenda | None:
                 }
                 found.append(item)
                 closing = False
-                if not (line := _BOX.sub("", " ".join((start[2] or "").split())).strip()):
-                    continue
+                # the title is the first column; a tag set beside it is kept as a note
+                parts = [
+                    part
+                    for raw in (start[2] or "").split("\t")
+                    if (part := _BOX.sub("", raw.strip()).strip())
+                ]
+                if parts:
+                    item["title"], item["details"] = parts[0], parts[1:]
+                continue
             if item is None:
                 if heading and len(heading) < 6:
                     heading.append(line)

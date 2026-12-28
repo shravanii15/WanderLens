@@ -28,6 +28,7 @@ async function voiceAnswer(words) {
   const day = voiceDay();
   const noPlan = { say: "You have no trip coming up. Upload an itinerary or make a plan first." };
 
+  if (/\blost\b/.test(text)) return { say: "Stay calm. I am opening the lost screen.", action: ["I'm lost", openLost], run: true };
   if (/\b(next|after this|up now)\b/.test(text)) {
     if (!day) return noPlan;
     if (!day.next) return { say: "That was the last thing for today." };

@@ -395,6 +395,17 @@ with sync_playwright() as p:
     print("story:", on_foot.inner_text("#lens .lens-card").replace("\n", " | ")[:300])
     on_foot.click("#lens .lens-end")
     print("hero:", on_foot.inner_text("#today-hero").replace("\n", " | "))
+    # I'm lost: a text with the place already written
+    on_foot.evaluate(
+        "() => localStorage.setItem('wanderlens-family', JSON.stringify({name: 'Sam', phone: '+15550100'}))"
+    )
+    on_foot.click("#view-today .lost-button")
+    on_foot.wait_for_function(
+        "document.querySelector('#sheet a[href^=\"sms:\"]')?.href.includes('maps')", timeout=30_000
+    )
+    print("lost:", on_foot.inner_text("#results").replace("\n", " | ")[:200])
+    on_foot.screenshot(path=OUT / "lost.png")
+    on_foot.click("#sheet >> text=Close")
     # talk to me: the same answers without a microphone
     on_foot.evaluate("() => openVoice()")
     on_foot.click("#sheet >> text=Read my day")

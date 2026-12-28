@@ -234,6 +234,7 @@ async function loadAccount() {
       toPhone(account.data);
       localStorage.setItem(SYNCED, snapshot());
     }
+    await restoreTrip(); // on a new phone, the trip comes with the sign-in
     if (!$("view-today").hidden) renderToday();
   }
   if (!$("view-me").hidden) renderMe();

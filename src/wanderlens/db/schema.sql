@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS plan_stops (
     PRIMARY KEY (trip_id, day, position)
 );
 
+-- What a place search found, so the same question is not sent out twice.
+CREATE TABLE IF NOT EXISTS searches (
+    key text PRIMARY KEY,
+    ids text[] NOT NULL,
+    found_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Every query on user data runs as this role, so row-level security always applies,
 -- even when the connecting account would be allowed to bypass it.
 DO $$ BEGIN
@@ -36,6 +43,7 @@ GRANT wanderlens_app TO CURRENT_USER;
 GRANT USAGE ON SCHEMA public TO wanderlens_app;
 GRANT SELECT, INSERT, UPDATE ON places TO wanderlens_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON trips, plan_stops TO wanderlens_app;
+GRANT SELECT, INSERT, UPDATE ON searches TO wanderlens_app;
 
 ALTER TABLE trips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE plan_stops ENABLE ROW LEVEL SECURITY;
