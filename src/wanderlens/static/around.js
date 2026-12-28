@@ -83,17 +83,19 @@ async function liveMap() {
     };
   });
 
+  let vague = ""; // set while the phone only knows roughly where you are
   const describe = () => {
     const street = me.map?.streetAt(me.at);
     if (street) headline.textContent = street;
     else if (headline.textContent === "Finding you…") headline.textContent = "You are here";
-    detail.textContent = "Moving with you. Keep the screen on.";
+    detail.textContent = vague || "Moving with you. Keep the screen on.";
   };
 
   const moved = async (position) => {
     if (walker !== me) return;
     const first = !me.at;
     me.at = [position.coords.latitude, position.coords.longitude];
+    vague = roughly(position.coords.accuracy);
     if (first) {
       try {
         me.map = await glMap(canvas, me.at, dragged);

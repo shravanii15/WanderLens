@@ -82,3 +82,16 @@ function show(view) {
   if (view === "help") busy($("help-tab"), renderHelp);
   if (view === "trips") busy($("trips-tab"), renderTrips);
 }
+
+// Every phone number asks first: an emergency line must never be rung by a stray tap.
+document.addEventListener("click", (event) => {
+  const call = event.target.closest?.('a[href^="tel:"]');
+  if (!call) return;
+  const number = call.getAttribute("href").slice(4);
+  if (!window.confirm(`Call ${number} now?\n\nThis rings real emergency services. Only continue if you need help.`)) event.preventDefault();
+}, true);
+
+// What to tell someone when the phone only knows roughly where it is.
+const roughly = (accuracy) => accuracy > 100
+  ? `Only accurate to about ${accuracy > 1000 ? `${Math.round(accuracy / 1000)} km` : `${Math.round(accuracy)} m`}. Turn on Precise Location in your phone's settings.`
+  : "";

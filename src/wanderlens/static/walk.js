@@ -455,6 +455,11 @@ async function walkWith(place, mode = "walk", journey = null) {
       const first = !me.at;
       me.at = [position.coords.latitude, position.coords.longitude];
       me.map?.me(me.at, me.heading);
+      const vague = roughly(position.coords.accuracy);
+      if (vague && !me.toldRough) {
+        me.toldRough = true;
+        status(vague);
+      }
       if (first) getRoute();
       else {
         follow();
