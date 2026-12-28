@@ -74,8 +74,8 @@ function waysToAsk(item) {
   if (at >= 0) return { number: parts[at].match(/^\d+/)[0], queries: [item.where, parts.slice(at).join(", ")] };
   const airport = /\b(JFK|LGA|EWR)\b.*Terminal (\w+)/i.exec(item.where);
   const whole = item.where.includes("&") ? [name, item.where] : [item.where, name];
-  const queries = [...(airport ? [`Terminal ${airport[2]} ${airport[1]} Airport`, `${airport[1]} Airport`] : []), ...whole, name.split(",")[0], parts[0]];
-  return { number: "", queries: [...new Set(queries.filter((query) => query && query.length > 1 && !query.includes("&")))] };
+  const queries = [...(airport ? [`Terminal ${airport[2]} ${airport[1]} Airport`, `${airport[1]} Airport`] : []), ...whole, name.split(",")[0], parts[0], parts[0]?.split("&")[0].trim(), parts[1], name.split(" ").slice(0, 2).join(" ")];
+  return { number: "", queries: [...new Set(queries.filter((query) => query && realWords(query).length && !query.includes("&")))] };
 }
 
 const realWords = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2 && !["the", "new", "york", "and", "from"].includes(word));
@@ -104,7 +104,9 @@ function dropFarAway(items) {
   const centre = [middle(pins.map((p) => p.lat)), middle(pins.map((p) => p.lon))];
   for (const item of items) {
     item.options = item.options.filter((p) => metres(centre, p.lat, p.lon) < 80000);
-    if (!item.options.some((p) => p.place_id === item.chosen)) item.chosen = "";
+    if (item.options.some((p) => p.place_id === item.chosen)) continue;
+    const words = realWords(`${item.title} ${item.where}`);
+    item.chosen = item.options.find((p) => realWords(p.name).some((word) => words.includes(word)))?.place_id ?? "";
   }
 }
 
