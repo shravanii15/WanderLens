@@ -16,7 +16,8 @@ async function searchPlace(query, city) {
     try {
       return await api("POST", "/api/places/search", { query: query.slice(0, 120), city });
     } catch (error) {
-      await new Promise((done) => setTimeout(done, /Too many/.test(error.message) ? 20000 : 2000));
+      if (!/Too many/.test(error.message)) break;
+      await new Promise((done) => setTimeout(done, 20000));
     }
   }
   return null;
@@ -35,7 +36,7 @@ async function readAgenda(agenda, replacing, city = $("city").value) {
   let failures = 0;
   try {
     for (const [n, item] of agenda.items.entries()) {
-      if (failures >= 4) break;
+      if (failures >= 8) break;
       if (item.options) continue;
       const query = `${item.where}|${item.title}`;
       if (!seen.has(query)) {
@@ -82,10 +83,11 @@ const realWords = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word)
 
 async function pinFor(item, city) {
   const { number, queries } = waysToAsk(item);
-  let seen = [];
+  let seen = [], answered = false;
   for (const query of queries) {
     const options = await searchPlace(query, city);
-    if (!options) return null;
+    if (!options) continue;
+    answered = true;
     const words = realWords(query);
     const good = options.find((p) => number
       ? new RegExp(`(^|[^0-9])${number}([^0-9]|$)`).test(p.address)
@@ -93,7 +95,7 @@ async function pinFor(item, city) {
     if (good) return { options, chosen: good.place_id };
     if (!seen.length) seen = options;
   }
-  return { options: seen, chosen: "" };
+  return answered ? { options: seen, chosen: "" } : null;
 }
 
 // A namesake in another city or country is not offered at all.
