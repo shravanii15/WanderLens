@@ -119,10 +119,107 @@ async function newPlace(found, wanted, rename) {
   };
 }
 
-// Returns null when the words are not about changing or explaining the trip.
+const answer = (say, label, run) => ({ say, actions: label ? [[label, run]] : [] });
+
+// Things the app itself can do, asked for in words.
+async function appCommand(text) {
+  const open = /^(?:please |can you )?(?:open|show|go to|take me to|see|view) (?:me )?(?:the |my )?(.+?)(?: screen| page| tab)?$/.exec(text)?.[1];
+  const screens = {
+    today: () => show("today"), create: () => show("new"), plan: () => show("plan"), itinerary: () => show("plan"), "trip plan": () => show("plan"),
+    help: () => show("help"), trips: () => show("trips"), "saved trips": () => show("trips"), profile: () => show("me"), account: () => show("me"), settings: () => show("me"),
+    map: liveMap, "live map": liveMap, lens: openLens, "magic lens": openLens, "simple mode": openSimple, tour: openTour, backup: openBackup, "backup code": openBackup, safety: openSafety,
+  };
+  if (open && screens[open]) return answer(`Opening ${open}.`, `Open ${open}`, screens[open]);
+  if (/^(im lost|i am lost|sos)\b|send (my )?location|share (my )?location|where i am to/.test(text)) return answer("Opening the lost screen.", "I'm lost", openLost);
+  if (/^(mute|sound off|be quiet|unmute|sound on)\b|turn (off|on) (the )?(sound|voice)/.test(text)) {
+    const off = /^(mute|sound off|be quiet)|turn off/.test(text);
+    return answer(off ? "Turn the sound off?" : "Turn the sound on?", "Yes", () => {
+      muted = off;
+      localStorage.setItem("wanderlens-muted", off ? "1" : "0");
+      if (off) window.speechSynthesis?.cancel();
+      notify(off ? "🔇" : "🔊", off ? "Sound is off" : "Sound is on", "");
+    });
+  }
+  const style = /\b(candy|garden|dreamy night|night|classic)\b(?: (?:map|style|theme|mode))/.exec(text)?.[1] ?? /(?:map|theme|style) (?:to )?(candy|garden|dreamy night|night|classic)\b/.exec(text)?.[1];
+  if (style) {
+    const look = { candy: "sunset", garden: "matcha", "dreamy night": "night", night: "night", classic: "classic" }[style];
+    return answer(`Use the ${style} map?`, "Yes", () => { localStorage.setItem("wanderlens-map", JSON.stringify({ ...mapChoice(), look })); notify("🗺️", "Map style changed", "You will see it on the next map you open."); });
+  }
+  const number = /(?:family|mom|mum|dad|contact|emergency)[a-z' ]*?(?:number|contact|phone)? (?:is|to|as) (\+?[\d\s()-]{7,})$/.exec(text);
+  if (number) {
+    const who = /\b(mom|mum|dad)\b/.exec(text)?.[1] ?? "family";
+    const name = who[0].toUpperCase() + who.slice(1), phone = number[1].replace(/[^\d+]/g, "");
+    return answer(`Save ${phone} as ${name}, for calls and "I'm lost"?`, "Yes, save", () => { localStorage.setItem("wanderlens-family", JSON.stringify({ name, phone })); notify("✅", "Saved", name); });
+  }
+  if (/(add|set|change|save).*(family|emergency) (number|contact)/.test(text)) return answer("Add their name and number.", "Family number", () => setFamily());
+  const spot = /^(?:set|change|save) (?:my )?(home|work|gym)(?: address)?(?: to| as| is)?/.exec(text)?.[1];
+  if (spot) return answer(`Set your ${spot}.`, `Set ${spot}`, () => setSpot(spot, spot[0].toUpperCase() + spot.slice(1)));
+  if (/remind me|add .*calendar|set (an )?(alarm|reminder)/.test(text)) {
+    return state.plan ? answer("This makes a calendar file with an alert 30 minutes before each thing.", "Add to my calendar", exportCalendar) : answer("Make or open a trip first.");
+  }
+  if (/upload|new (pdf|itinerary)/.test(text)) return answer("Choose your PDF on the Create screen.", "Open Create", () => show("new"));
+  if (/^save (my |the |this )?(trip|plan)/.test(text)) return state.plan ? answer("Save this trip?", "Yes, save", () => $("save").click()) : answer("There is no plan to save yet.");
+  if (/(delete|remove|cancel) (my |the |this )?(whole |entire )?trip$/.test(text)) {
+    if (!state.tripId) return answer("This plan is not saved yet, so there is nothing to delete.", "Open Trips", () => show("trips"));
+    return answer("Delete this whole saved trip? This cannot be undone.", "Yes, delete the trip", () => {
+      if (!confirm("Delete this whole trip for good?")) return;
+      api("DELETE", `/api/trips/${state.tripId}`).then(() => {
+        Object.assign(state, { tripId: null, dirty: true });
+        persist();
+        show("trips");
+        notify("🗑️", "Trip deleted", "");
+      }).catch((error) => status(error.message));
+    });
+  }
+  return null;
+}
+
+// Changes to a whole entry's name or notes, the first day, or the hotel.
+async function detailCommand(text) {
+  const renamed = /^rename (.+?) (?:to|as) (.+)$/.exec(text);
+  const noted = /^(?:add (?:a )?note|note) (?:to|for|on) (.+?)(?: saying|:| -) (.+)$/.exec(text);
+  const starts = /^(?:change|move|set) (?:the |my )?(?:trip|start date|first day)(?: date)? to (.+)$/.exec(text);
+  const hotel = /^(?:change|set|move) (?:the |my )?hotel(?: address)? to (.+)$/.exec(text);
+  const capital = (words) => words[0].toUpperCase() + words.slice(1);
+  if (renamed) {
+    return pickEntry(entriesNamed(renamed[1]), (item) => `Rename ${entryLine(item)} to ${capital(renamed[2])}?`, "Yes, rename it",
+      (item) => changeAgenda(edited(item, { title: capital(renamed[2]) }), "Renamed"));
+  }
+  if (noted) {
+    return pickEntry(entriesNamed(noted[1]), (item) => `Add this note to ${entryLine(item)}?`, "Yes, add it",
+      (item) => changeAgenda(edited(item, { details: [item.details, capital(noted[2])].filter(Boolean).join("\n").slice(0, 2000) }), "Note added"));
+  }
+  if (starts) {
+    const found = /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})/.exec(starts[1]);
+    if (!found) return answer("Say the date like: change start date to Dec 29.");
+    const month = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(found[1]);
+    let date = new Date(Date.UTC(Number(state.trip.start_date.slice(0, 4)), month, Number(found[2])));
+    if (date - Date.parse(state.trip.start_date) < -180 * 864e5) date.setUTCFullYear(date.getUTCFullYear() + 1);
+    const start_date = date.toISOString().slice(0, 10);
+    return answer(`Start the trip on ${dayName(start_date)}?`, "Yes, change it", () => sendTrip({ start_date })
+      .then(() => notify("✅", "Dates changed", "")).catch((error) => notify("⚠️", "Not changed", error.message)));
+  }
+  if (hotel) {
+    const options = await searchPlace(hotel[1], state.trip.city).catch(() => []);
+    if (!options.length) return answer(`I could not find ${hotel[1]}. Try the street address.`);
+    return { say: "Which one is your hotel?", actions: options.slice(0, 3).map((place) => [`${place.name}: ${shortAddress(place)}`, () => {
+      state.hotel = place;
+      sendTrip({ hotel_id: place.place_id }).then(() => notify("🏨", "Hotel changed", place.name)).catch((error) => notify("⚠️", "Not changed", error.message));
+    }]) };
+  }
+  return null;
+}
+
+// Returns null when the words are not something to do or explain.
 async function helperAnswer(words) {
   const text = words.toLowerCase().replace(/’/g, "'").replace(/\bi'm\b/g, "im").replace(/(\d)\.(\d)/g, "$1:$2").replace(/\ba\.m\.?/g, "am").replace(/\bp\.m\.?/g, "pm")
     .replace(/[?!,]|\.(?=\s|$)/g, "").replace(/\s+/g, " ").trim();
+  const command = await appCommand(text);
+  if (command) return command;
+  if (state.trip?.agenda?.length) {
+    const detail = await detailCommand(text);
+    if (detail) return detail;
+  }
   const undo = /^(please )?(undo|put it back|go back to before)\b/.test(text);
   const late = /\b(running late|i ?a?m late|we ?a?re late|delayed|behind schedule|push (?:everything|all|the rest|the day))\b|\b(?:minutes?|mins?|hours?) late\b/.test(text);
   const verb = /^(?:please |can you |i want to |i need to )?(move|change|shift|reschedule|push|delete|remove|cancel|skip|drop|add|put|replace)\b/.exec(text)?.[1];

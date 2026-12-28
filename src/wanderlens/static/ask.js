@@ -32,7 +32,7 @@ const ANSWERS = [
   ["search unavailable openstreetmap pin missing found", "A place is not found or has no pin", "The free map search can be busy. Wait a few minutes and try again, try the street address, or use Find it in Google Maps.", null, null],
   ["location gps precise blue dot", "My location is wrong", "Open iPhone Settings, Privacy and Security, Location Services, Safari Websites, and turn on Precise Location. Step outside for a better signal.", null, null],
   ["blank white map tiles", "The map is blank", "Check your internet, zoom out a little, or try another map style.", null, null],
-  ["undo change edit move delete add late plan assistant", "How do I change my plan?", "Say or type it here: move dinner to 8 pm, I'm 30 minutes late, add coffee at 10 am tomorrow, delete the museum, or undo. It asks before changing anything.", null, null],
+  ["undo change edit move delete add late plan assistant", "How do I change my plan?", "Say or type it here: move dinner to 8 pm, I'm 30 minutes late, add coffee at 10 am tomorrow, delete the museum, rename lunch to brunch, change hotel to an address, change start date to Dec 29, delete my trip, or undo. You can also say open the map, mute, night map, remind me, or mom's number is followed by the number. It asks before changing anything.", null, null],
 ];
 
 const SMALL = new Set("a an the i my me is it do how can what where when to of in on for and or does with you your there this".split(" "));
