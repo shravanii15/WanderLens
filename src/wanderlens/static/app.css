@@ -580,3 +580,8 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 #opener.form .opener-panel { margin: auto; padding: 24px 16px; min-height: 100%; justify-content: center; color: var(--text); background: var(--bg); }
 #opener.form .text-button { color: var(--muted); }
 #opener:not(.form) .brand, #opener:not(.form) .brand i { color: #fff; -webkit-text-fill-color: #fff; }
+.around-row { display: flex; gap: 8px; align-items: center; overflow-x: auto; margin: 4px 0; }
+.walk-bar .around-chip, .walk-bar .around-safety { flex: none; min-height: 40px; margin: 0; padding: 8px 14px; border: 0; border-radius: 99px; background: #fff; color: #2a1f1c; font-size: .85rem; box-shadow: 0 4px 10px rgb(84 41 90 / .12); }
+.walk-bar .around-chip.on { background: #2a1f1c; color: #fff; }
+.walk-bar .around-safety { flex: 1; }
+#walk[data-mode="around"] .walk-goal { display: none; }

@@ -148,11 +148,12 @@ let weatherFor = "";
 async function todayWeather(city, at = CENTRES[city]) {
   const date = new Date().toLocaleDateString("en-CA");
   if (weatherFor === `${city}|${date}` || !at) return;
-  weatherFor = `${city}|${date}`;
+  const asked = `${city}|${date}`;
+  weatherFor = asked;
   $("today-weather").hidden = true;
   try {
     const [day] = await api("POST", "/api/season", { at, start_date: date, days: 1 });
-    if (day.high == null) return;
+    if (day.high == null || weatherFor !== asked) return; // you have moved since asking
     const holiday = day.events[0] ? ` · 🎉 ${day.events[0].name}` : "";
     $("today-weather").textContent = `${SKY(day)} ${Math.round(day.high * 9 / 5 + 32)}°F / ${Math.round(day.high)}°C ${city === "near you" ? city : `in ${city}`}${holiday}`;
     $("today-weather").hidden = false;
@@ -192,13 +193,34 @@ function tripCountdown() {
 const AWAY = 60000; // metres from a city the app has photos for
 let around = null; // where you are and what is worth seeing there, when that is somewhere else
 
+// Says hello when the phone turns up in one of the app's cities after being somewhere else.
+function arrivedIn(city) {
+  let before;
+  try {
+    before = localStorage.getItem("wanderlens-here");
+    localStorage.setItem("wanderlens-here", city);
+  } catch { return; }
+  if (city && before !== null && before !== city) {
+    notify("🛬", `Welcome to ${city}!`, "Just landed? Tap for the way to your hotel.", () => show("help"));
+  }
+}
+
+// back in the app after a flight or a drive: look again where you are
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !$("view-today").hidden) renderToday();
+});
+
 // If you are not in one of the app's cities, Today is about your surroundings.
 async function lookAround() {
   const at = await here().catch(() => null);
-  if (!at) return;
+  if (!at) return todayWeather($("city").value || "New York");
   const city = Object.keys(CENTRES).find((name) => metres(at, ...CENTRES[name]) < AWAY);
+  arrivedIn(city ?? "");
   if (city) {
-    around = null;
+    if (around) {
+      around = null; // you have left wherever that was
+      todaysSpot();
+    }
     return todayWeather(city);
   }
   todayWeather("near you", at);
@@ -273,7 +295,6 @@ function renderToday() {
   $("today-hero").dataset.time = hour < 6 || hour >= 20 ? "night" : hour >= 17 ? "dusk" : "day";
   todaysSpot();
   dressTiles();
-  if (!around) todayWeather($("city").value || "New York");
   lookAround();
   tripCountdown();
   mealNudge(hour);

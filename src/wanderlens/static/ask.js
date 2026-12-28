@@ -19,6 +19,7 @@ const ANSWERS = [
   ["pharmacy toilet bathroom medicine nearby", "Where is a pharmacy or toilet?", "On Help, tap what you need under the nearby buttons.", "Open Help", goTo("help")],
   ["emergency danger police unsafe scared help call pretend fake mom", "How do I get out of an awkward or unsafe moment?", "Get me out of this rings your phone with a pretend call, and can send your location. In real danger call 911 (112 in India).", "Open it", () => openSafety()],
   ["voice record recording caller sound robot ai", "Can the call use a real voice?", "Yes. In Get me out of this, tap Record a real voice and have someone say their lines with pauses.", "Open it", () => openSafety()],
+  ["live map moving surroundings where am i around safety track follow", "Can the map follow me as I move?", "Yes. Open Live map on Today. It shows your street, what is close, and a Safety button. Keep the screen on.", "Open live map", () => { $("sheet")?.remove(); liveMap(); }],
   ["lens camera magic point around", "What is Magic Lens?", "Point your phone around you to see what is in each direction and hear about it.", "Open Magic Lens", () => openLens()],
   ["movie video photo memories film", "How do I make a trip movie?", "Open Trip Movie on Today, add your photos, then tap Film my day.", "Open Today", goTo("today", "movie")],
   ["weather rain festival holiday season", "Do plans follow the weather and holidays?", "Yes. Each day shows the forecast and holidays we know of, and rainy days change the order.", "Open Plan", goTo("plan")],
