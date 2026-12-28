@@ -55,6 +55,7 @@ async function readAgenda(agenda, replacing, city = $("city").value) {
     item.options ??= [];
     item.chosen ??= "";
   }
+  dropFarAway(agenda.items);
   checkAgenda(agenda, replacing);
 }
 
@@ -64,19 +65,47 @@ function resumeDraft() {
   if (draft?.agenda?.items) readAgenda(draft.agenda, draft.replacing, draft.city).catch((error) => status(error.message));
 }
 
-// A street number pins an address best. A street corner does not, so there the name goes first.
-async function pinFor(item, city) {
-  const numbered = /(^|, )\d+[A-Za-z]? [A-Za-z0-9]/.test(item.where);
-  const corner = item.where.includes("&");
+// Several ways of asking, best first. A wrong pin would send someone to the wrong door, so a
+// street number has to match, and otherwise the result has to share a real word with the question.
+function waysToAsk(item) {
+  const parts = item.where.split(",").map((part) => part.trim()).filter(Boolean);
   const name = item.title.replace(/\s*Christmas spot$/i, "");
-  const tries = (corner && !numbered ? [name, item.where] : [item.where, name]).filter(Boolean);
-  for (const [n, query] of tries.entries()) {
+  const at = parts.findIndex((part) => /^\d+[A-Za-z]? [A-Za-z0-9]/.test(part));
+  if (at >= 0) return { number: parts[at].match(/^\d+/)[0], queries: [item.where, parts.slice(at).join(", ")] };
+  const airport = /\b(JFK|LGA|EWR)\b.*Terminal (\w+)/i.exec(item.where);
+  const whole = item.where.includes("&") ? [name, item.where] : [item.where, name];
+  const queries = [...(airport ? [`Terminal ${airport[2]} ${airport[1]} Airport`, `${airport[1]} Airport`] : []), ...whole, name.split(",")[0], parts[0]];
+  return { number: "", queries: [...new Set(queries.filter((query) => query && query.length > 1 && !query.includes("&")))] };
+}
+
+const realWords = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2 && !["the", "new", "york", "and", "from"].includes(word));
+
+async function pinFor(item, city) {
+  const { number, queries } = waysToAsk(item);
+  let seen = [];
+  for (const query of queries) {
     const options = await searchPlace(query, city);
     if (!options) return null;
-    const trusted = query === item.where || options[0]?.confidence >= 0.6;
-    if (options.length && (trusted || n === tries.length - 1)) return { options, chosen: trusted ? options[0].place_id : "" };
+    const words = realWords(query);
+    const good = options.find((p) => number
+      ? new RegExp(`(^|[^0-9])${number}([^0-9]|$)`).test(p.address)
+      : p.confidence >= 0.6 || realWords(p.name).some((word) => words.includes(word)));
+    if (good) return { options, chosen: good.place_id };
+    if (!seen.length) seen = options;
   }
-  return { options: [], chosen: "" };
+  return { options: seen, chosen: "" };
+}
+
+// A namesake in another city or country is not offered at all.
+function dropFarAway(items) {
+  const pins = items.map((item) => item.options.find((p) => p.place_id === item.chosen)).filter(Boolean);
+  if (pins.length < 3) return;
+  const middle = (values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const centre = [middle(pins.map((p) => p.lat)), middle(pins.map((p) => p.lon))];
+  for (const item of items) {
+    item.options = item.options.filter((p) => metres(centre, p.lat, p.lon) < 80000);
+    if (!item.options.some((p) => p.place_id === item.chosen)) item.chosen = "";
+  }
 }
 
 // Nothing is taken on trust: each pin can be changed or removed before the plan is made.
