@@ -55,13 +55,13 @@ function openSheet(title, maps = false) {
   return results;
 }
 
-async function findNearby(label, filter) {
+async function findNearby(label, filter, around = null) {
   const box = openSheet(label, true);
   const say = (text) => box.replaceChildren(el("p", { className: "hint", textContent: text }));
   say("Finding your location…");
   try {
-    const at = await here();
-    say("Looking around you…");
+    const at = around ?? await here();
+    say("Looking around…");
     let found = await overpass(filter, at, 800);
     if (!found.length) found = await overpass(filter, at, 4000);
     const spots = found.map((item) => {

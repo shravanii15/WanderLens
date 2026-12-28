@@ -44,6 +44,7 @@ function signedIn(me) {
   localStorage.removeItem(SYNCED);
   push();
   showAvatar();
+  if (afterSignIn) return afterSignIn(me);
   renderMe(me.recovery_code);
 }
 
@@ -71,8 +72,10 @@ function action(text, task, className = "") {
   return node;
 }
 
-function signInCard() {
-  let mode = "login";
+let afterSignIn = null; // set while the welcome page is showing
+
+function signInCard(start = "login") {
+  let mode = start;
   const box = card();
   const draw = () => {
     const joining = mode === "register", resetting = mode === "reset";
@@ -237,4 +240,11 @@ async function loadAccount() {
 for (const node of document.querySelectorAll(".avatar")) node.onclick = () => show("me");
 setInterval(push, 3000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) push(); });
-loadAccount();
+loadAccount().finally(() => {
+  // not over someone else's shared trip
+  try {
+    if (localStorage.getItem(TOUR_SEEN) || location.search) return;
+    if (account) openTour();
+    else openOpener();
+  } catch { /* private mode: the tour stays in Help */ }
+});

@@ -67,7 +67,12 @@ function stopCard(stop, d, n) {
   const body = el("div", { className: "stop-body" },
     el("span", { className: verified ? "badge ok" : "badge", textContent: stop.hours_note }));
   if (stop.warning) body.append(" ", el("span", { className: "badge warn", textContent: stop.warning }));
-  body.append(walkButton(stop.place), goButton(stop.place), el("small", { className: "links" }, link(stop.place.source_url, "source"),
+  const nearby = el("div", { className: "near-row" }, el("span", { textContent: "Near here:" }), ...ALONG.map(([mark, label, filter]) => {
+    const node = el("button", { className: "ghost", textContent: `${mark} ${label}` });
+    node.onclick = () => findNearby(label, filter, [stop.place.lat, stop.place.lon]);
+    return node;
+  }));
+  body.append(nearby, walkButton(stop.place), goButton(stop.place), el("small", { className: "links" }, link(stop.place.source_url, "source"),
     ...(stop.place.website ? [" · ", link(stop.place.website, "website")] : [])));
   const card = el("div", { className: "stop" }, photo, body);
   card.style.setProperty("--day", DAY_COLORS[d]);
@@ -149,8 +154,13 @@ async function loadSeason(days) {
   const first = days.flatMap((day) => day.stops)[0]?.place;
   if (!first) return;
   const key = `${first.place_id}|${days[0].date}|${days.length}`;
-  if (season.key === key) return;
+  if (season.key === key) return season.ready;
   season = { key, days: [] };
+  season.ready = fetchSeason(key, first, days);
+  return season.ready;
+}
+
+async function fetchSeason(key, first, days) {
   try {
     season.days = await api("POST", "/api/season", { at: [first.lat, first.lon], start_date: days[0].date, days: days.length });
   } catch {

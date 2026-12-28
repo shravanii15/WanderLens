@@ -26,6 +26,11 @@ with sync_playwright() as p:
 
     newcomer = browser.new_context(**p.devices["iPhone 13"]).new_page()
     newcomer.goto(BASE)
+    newcomer.wait_for_selector("#opener")
+    newcomer.screenshot(path=OUT / "opener.png")
+    newcomer.click("#opener >> text=Get started")
+    newcomer.screenshot(path=OUT / "opener-form.png")
+    newcomer.click("#opener >> text=Continue without an account")
     newcomer.wait_for_selector("#tour")
     for _ in range(5):
         newcomer.click("#tour >> text=Next")

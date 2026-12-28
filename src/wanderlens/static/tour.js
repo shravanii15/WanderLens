@@ -50,7 +50,3 @@ function openTour() {
 }
 
 $("how").onclick = openTour;
-// not over someone else's shared trip
-try {
-  if (!localStorage.getItem(TOUR_SEEN) && !location.search) openTour();
-} catch { /* private mode: it stays in Help */ }

@@ -37,6 +37,13 @@
           <input id="photos" type="file" accept="image/*" multiple hidden>
         </label>
 
+        <label class="drop">
+          <i data-icon="trips"></i>
+          <strong>Upload your itinerary (PDF)</strong>
+          <span>Laid out day by day, with directions and what is nearby.</span>
+          <input id="itinerary-file" type="file" accept="application/pdf,.pdf" hidden>
+        </label>
+
         <div id="city-chips" class="stories"></div>
         <h2 id="feed-title" class="feed-title"></h2>
         <div id="feed"></div>
@@ -246,6 +253,8 @@
   <script src="/static/tour.js"></script>
   <script src="/static/backup.js"></script>
   <script src="/static/ask.js"></script>
+  <script src="/static/pdf.js"></script>
+  <script src="/static/opener.js"></script>
   <script src="/static/account.js"></script>
 </body>
 </html>

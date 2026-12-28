@@ -16,7 +16,7 @@ from wanderlens import fares
 from wanderlens.account import Accounts
 from wanderlens.db.accounts import AccountStore
 from wanderlens.db.store import TooManyTrips, TripRecord, TripStore
-from wanderlens.extract import extract_mentions, is_link_only
+from wanderlens.extract import extract_mentions, is_link_only, split_itinerary
 from wanderlens.limits import RateLimiter
 from wanderlens.places import Place, PlaceService
 from wanderlens.planner import OpenNow, Plan, build_plan, open_now, schedule
@@ -35,6 +35,20 @@ class TextIn(BaseModel):
 class MentionsOut(BaseModel):
     kind: Literal["link", "text"]
     mentions: list[str]
+
+
+class ItineraryIn(BaseModel):
+    text: str = Field(max_length=40_000)
+
+
+class ItineraryDay(BaseModel):
+    title: str
+    date: dt.date | None
+    places: list[str]
+
+
+class ItineraryOut(BaseModel):
+    days: list[ItineraryDay]
 
 
 class SearchIn(BaseModel):
@@ -234,6 +248,10 @@ def create_app(
         if is_link_only(body.text):
             return MentionsOut(kind="link", mentions=[])
         return MentionsOut(kind="text", mentions=extract_mentions(body.text))
+
+    @app.post("/api/itinerary", response_model=ItineraryOut)
+    async def itinerary(body: ItineraryIn):
+        return ItineraryOut(days=split_itinerary(body.text, dt.date.today()))
 
     @app.post("/api/places/search", response_model=list[Place])
     async def search(body: SearchIn):

@@ -569,3 +569,14 @@ canvas.movie, video.movie { display: block; width: auto; max-width: 100%; max-he
 .pick + .pick { margin-top: 12px; }
 .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .about:empty { display: none; }
+.near-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; font-size: .82rem; color: var(--muted); }
+.near-row button { width: auto; min-height: 0; margin: 0; padding: 5px 10px; font-size: .78rem; }
+.read-line { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+#opener { position: fixed; inset: 0; z-index: 1450; display: flex; flex-direction: column; justify-content: flex-end; overflow-y: auto; background: #2a1f2e url("/static/welcome.jpg") center / cover; }
+.opener-panel { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; margin: auto auto 0; padding: 60px 24px calc(30px + env(safe-area-inset-bottom)); color: #fff; background: linear-gradient(transparent, rgb(25 15 30 / .88) 26%); }
+.opener-panel h1 { font-size: 2.3rem; line-height: 1.1; margin: 0; color: #fff; }
+.opener-panel .brand { color: #fff; }
+.opener-panel > .ghost { color: #fff; border-color: rgb(255 255 255 / .5); }
+#opener.form .opener-panel { margin: auto; padding: 24px 16px; min-height: 100%; justify-content: center; color: var(--text); background: var(--bg); }
+#opener.form .text-button { color: var(--muted); }
+#opener:not(.form) .brand, #opener:not(.form) .brand i { color: #fff; -webkit-text-fill-color: #fff; }

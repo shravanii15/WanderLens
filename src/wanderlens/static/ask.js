@@ -8,6 +8,7 @@ const goTo = (view, id) => () => { $("sheet")?.remove(); show(view); if (id) $(i
 const ANSWERS = [
   ["home work gym address save set change", "How do I set my home?", "On Today, tap Home, Work or Gym. Type the address or name. Tap Change under it to move it.", "Open Today", goTo("today")],
   ["plan trip itinerary create make days places", "How do I plan a trip?", "On Create, pick places you like or paste a list, add your hotel, choose your first day, then make the plan.", "Start a trip", goTo("new")],
+  ["pdf upload itinerary itenary document file import", "Can I upload my itinerary?", "Yes. On Create, tap Upload your itinerary (PDF). Check each place it found, then it lays out your days.", "Open Create", goTo("new")],
   ["saved trips find old plan open lost", "Where are my saved trips?", "They are on the Trips tab. New plans save by themselves.", "Open Trips", goTo("trips")],
   ["backup code new phone restore transfer lost data", "How do I move to a new phone?", "On Trips, tap Backup code and copy it. Paste it on the other phone. Photos and recordings stay behind.", "Open backup code", () => openBackup()],
   ["get there directions route bus train metro subway taxi price cost cheap fare", "How do I get somewhere?", "On Help, type where you want to go. It compares walking, transit and taxi.", "Open Help", goTo("help")],
@@ -64,7 +65,7 @@ function openAsk() {
   };
   send.onclick = () => reply(input.value);
   input.onkeydown = (event) => { if (event.key === "Enter") send.click(); };
-  const starters = [1, 4, 10, 3].map((n) => {
+  const starters = [1, 2, 5, 4].map((n) => {
     const chip = el("button", { className: "ghost", textContent: ANSWERS[n][1] });
     chip.onclick = () => reply(ANSWERS[n][1]);
     return chip;

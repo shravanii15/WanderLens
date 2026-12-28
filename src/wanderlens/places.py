@@ -110,19 +110,23 @@ class PlaceService:
     async def search(
         self, query: str, city: str, limit: int = 4, near: tuple[float, float] | None = None
     ) -> list[Place]:
-        area = f"{near[0]:.1f},{near[1]:.1f}" if near else city.strip().lower()
-        key = f"{query.strip().lower()}|{area}"
+        area = f"{near[0]:.1f},{near[1]:.1f}" if near else ""
+        key = f"{query.strip().lower()}|{city.strip().lower()}|{area}"
         if key not in self._searches:
             items = []
             if near:
-                # first only within about 40 km, then anywhere
+                # around the person, about 40 km
                 lat, lon = near
                 box = f"{lon - 0.4},{lat + 0.4},{lon + 0.4},{lat - 0.4}"
                 params = {"q": query, "limit": limit, "viewbox": box, "bounded": 1}
                 items = await self._get("/search", params)
+            # and in the city they are asking about, which may be far from where they stand
+            if city:
+                found = await self._get("/search", {"q": f"{query}, {city}", "limit": limit})
+                seen = {(i.get("osm_type"), i.get("osm_id")) for i in items}
+                items += [i for i in found if (i.get("osm_type"), i.get("osm_id")) not in seen]
             if not items:
-                q = f"{query}, {city}" if city and not near else query
-                items = await self._get("/search", {"q": q, "limit": limit})
+                items = await self._get("/search", {"q": query, "limit": limit})
             places = [p for p in map(parse_place, items) if p]
             for place in places:
                 place.confidence = max(
