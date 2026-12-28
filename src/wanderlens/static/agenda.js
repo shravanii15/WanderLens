@@ -88,6 +88,9 @@ function entryCard(item, place, date) {
   if (item.details) body.append(el("details", {}, el("summary", { textContent: "Notes, booking and tips" }), el("p", { className: "pre", textContent: item.details })));
   if (place) body.append(el("div", {}, walkButton(place), goButton(place)));
   else if (item.where) body.append(el("small", {}, link(`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: item.where })}`, "Find it in Google Maps")));
+  const read = el("button", { className: "ghost go", textContent: "🔊 Read it to me" });
+  read.onclick = () => { wakeVoice(); say([item.title, item.time && `at ${spokenTime(item.time)}`, item.details, item.then && `Then: ${item.then}`].filter(Boolean).join(". ")); };
+  body.append(read);
   if (item.then) body.append(el("p", { className: "leg", textContent: `Then: ${item.then}` }));
   return el("div", { className: `card entry${now ? " now" : ""}` }, el("div", { className: "entry-time" },
     el("strong", { textContent: item.time ? shortClock(item.time) : "" }),

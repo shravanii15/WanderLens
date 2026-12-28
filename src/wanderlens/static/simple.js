@@ -108,7 +108,7 @@ function openSimple() {
     el("h1", { textContent: "Where to?" }),
     simpleButton("🏠", "Take me home", simpleHome),
     simpleButton("🗺️", "Take me somewhere", simpleSearch),
-    call, send, emergency, setup));
+    simpleButton("🎙️", "Ask out loud", openVoice), call, send, emergency, setup));
   // the emergency number follows where the phone is: India has 112
   here().then(([lat, lon]) => {
     if (!(lat > 6 && lat < 36 && lon > 68 && lon < 98)) return;

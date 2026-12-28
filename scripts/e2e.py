@@ -395,6 +395,13 @@ with sync_playwright() as p:
     print("story:", on_foot.inner_text("#lens .lens-card").replace("\n", " | ")[:300])
     on_foot.click("#lens .lens-end")
     print("hero:", on_foot.inner_text("#today-hero").replace("\n", " | "))
+    # talk to me: the same answers without a microphone
+    on_foot.evaluate("() => openVoice()")
+    on_foot.click("#sheet >> text=Read my day")
+    on_foot.wait_for_function("document.querySelector('.voice-reply').textContent.length > 3")
+    print("voice:", on_foot.inner_text(".voice-reply")[:160])
+    on_foot.screenshot(path=OUT / "voice.png")
+    on_foot.click("#sheet >> text=Close")
     # simple mode: few big buttons
     on_foot.evaluate("() => openSimple()")
     print("simple:", on_foot.inner_text("#simple").replace("\n", " | ")[:200])
